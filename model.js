@@ -161,8 +161,37 @@
     return groups;
   }
   // Intermediate points are persisted in canvas coordinates, independently of pan/zoom.
-  function wirePath(a,b,points=[]) {
-    return [a,...points,b].map((p,i)=>`${i?'L':'M'} ${p.x} ${p.y}`).join(' ');
+  function wireGeometry(a,b,points=[],radius=0){
+    const path=[a,...points,b].filter((p,i,all)=>!i||Math.hypot(p.x-all[i-1].x,p.y-all[i-1].y)>1e-8),segments=[];let pen=path[0];
+    const line=to=>{const length=Math.hypot(to.x-pen.x,to.y-pen.y);if(length>1e-8)segments.push({type:'line',a:pen,b:to,length});pen=to;};
+    for(let i=1;i<path.length-1;i++){
+      const prev=path[i-1],cur=path[i],next=path[i+1],before=Math.hypot(prev.x-cur.x,prev.y-cur.y),after=Math.hypot(next.x-cur.x,next.y-cur.y),u={x:(prev.x-cur.x)/before,y:(prev.y-cur.y)/before},v={x:(next.x-cur.x)/after,y:(next.y-cur.y)/after},angle=Math.acos(Math.max(-1,Math.min(1,u.x*v.x+u.y*v.y)));
+      if(!(radius>0)||angle<1e-6||Math.PI-angle<1e-6){line(cur);continue;}
+      const cut=Math.min(radius/Math.tan(angle/2),before/2,after/2),r=cut*Math.tan(angle/2),entry={x:cur.x+u.x*cut,y:cur.y+u.y*cut},exit={x:cur.x+v.x*cut,y:cur.y+v.y*cut},bisector=Math.hypot(u.x+v.x,u.y+v.y),center={x:cur.x+(u.x+v.x)/bisector*r/Math.sin(angle/2),y:cur.y+(u.y+v.y)/bisector*r/Math.sin(angle/2)},sweep=(-u.x*v.y+u.y*v.x)>0?1:0,start=Math.atan2(entry.y-center.y,entry.x-center.x);let delta=Math.atan2(exit.y-center.y,exit.x-center.x)-start;
+      if(sweep&&delta<0)delta+=2*Math.PI;if(!sweep&&delta>0)delta-=2*Math.PI;
+      line(entry);segments.push({type:'arc',a:entry,b:exit,center,r,start,delta,sweep,length:Math.abs(delta)*r});pen=exit;
+    }
+    if(path.length>1)line(path.at(-1));return {start:path[0],segments,length:segments.reduce((sum,s)=>sum+s.length,0)};
+  }
+  function wirePath(a,b,points=[],radius=0){
+    if(!(radius>0))return [a,...points,b].map((p,i)=>`${i?'L':'M'} ${p.x} ${p.y}`).join(' ');
+    const g=wireGeometry(a,b,points,radius);return `M ${g.start.x} ${g.start.y}`+g.segments.map(s=>s.type==='line'?` L ${s.b.x} ${s.b.y}`:` A ${s.r} ${s.r} 0 0 ${s.sweep} ${s.b.x} ${s.b.y}`).join('');
+  }
+  function wirePointAt(g,distance){
+    let left=Math.max(0,Math.min(g.length,distance));for(const s of g.segments){if(left<=s.length+1e-8){const t=Math.min(1,left/s.length);if(s.type==='line')return {x:s.a.x+(s.b.x-s.a.x)*t,y:s.a.y+(s.b.y-s.a.y)*t,tx:(s.b.x-s.a.x)/s.length,ty:(s.b.y-s.a.y)/s.length};const angle=s.start+s.delta*t,sign=Math.sign(s.delta);return {x:s.center.x+s.r*Math.cos(angle),y:s.center.y+s.r*Math.sin(angle),tx:-Math.sin(angle)*sign,ty:Math.cos(angle)*sign};}left-=s.length;}return {...g.start,tx:1,ty:0};
+  }
+  function wireMidpoint(path,radius=0){const g=wireGeometry(path[0],path.at(-1),path.slice(1,-1),radius);return wirePointAt(g,g.length/2);}
+  function wireFlowArrows(path,radius=0,width=8){
+    const g=wireGeometry(path[0],path.at(-1),path.slice(1,-1),radius);if(g.length<1e-6)return '';
+    width=Math.min(Math.max(.5,width),g.length*.7);
+    const head=Math.min(width*.6,g.length*.25),gap=Math.max(1.3,width*.32),count=Math.max(1,Math.min(600,Math.round((g.length-head+gap)/(Math.max(20,width*2.6)-head+gap)))),length=(g.length+(head-gap)*(count-1))/count,pitch=length-head+gap,parts=[];
+    for(let i=0;i<count;i++){
+      const start=i*pitch,end=start+length,bodyEnd=end-head,samples=Math.max(1,Math.min(64,Math.ceil((bodyEnd-start)/4))),rail=[];
+      for(let j=0;j<=samples;j++)rail.push(wirePointAt(g,start+(bodyEnd-start)*j/samples));
+      const side=(p,sign)=>({x:p.x-p.ty*width/2*sign,y:p.y+p.tx*width/2*sign}),vertices=[...rail.map(p=>side(p,1)),wirePointAt(g,end),...rail.slice().reverse().map(p=>side(p,-1)),wirePointAt(g,start+head)];
+      parts.push(vertices.map((p,j)=>`${j?'L':'M'} ${p.x} ${p.y}`).join(' ')+' Z');
+    }
+    return parts.join(' ');
   }
   const snap=(value,step=24)=>Math.round(value/step)*step;
   const snapCenter=(value,step=24)=>snap(value-step/2,step)+step/2;
@@ -228,6 +257,6 @@
     for(let i=0;i<lengths.length;i++){if(left<=lengths[i]&&lengths[i]>0){const t=left/lengths[i];return {x:points[i].x+(points[i+1].x-points[i].x)*t,y:points[i].y+(points[i+1].y-points[i].y)*t};}left-=lengths[i];}
     return {...points[0]};
   }
-  const api={visualRows,reorderRow,calculate,calculateActual,rate,chains,wirePath,duplicate,snap,snapCenter,nodeLayout,portPosition,insertPointIndex,totalsForNodes,pathMidpoint};
+  const api={wireGeometry,wirePointAt,wireMidpoint,wireFlowArrows,visualRows,reorderRow,calculate,calculateActual,rate,chains,wirePath,duplicate,snap,snapCenter,nodeLayout,portPosition,insertPointIndex,totalsForNodes,pathMidpoint};
   if (typeof module!=='undefined') module.exports=api; else root.FactoryModel=api;
 })(globalThis);

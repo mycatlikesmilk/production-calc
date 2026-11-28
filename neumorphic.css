@@ -532,3 +532,6 @@ button.row-reorder-handle:active{transform:translateX(-50%);cursor:grabbing;box-
 #item-create-icon-status{font-size:10px;color:var(--muted);line-height:1.5}
 #item-create-icon-fields button{flex-shrink:0;font-size:11px;border:0;box-shadow:var(--neo-small);border-radius:6px}
 #item-create-add:disabled{opacity:.4;cursor:default}
+
+.wire-group .wire-flow,.wire-group.selected .wire-flow,.wire-group:hover .wire-flow{fill:var(--item-color,var(--wire));stroke:none;stroke-dasharray:none;pointer-events:visiblePainted}
+.wire-flow-outline{stroke-linejoin:miter}

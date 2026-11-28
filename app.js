@@ -40,6 +40,7 @@ function validate(s,depth=0,ids=new Set()){
   checkId(e.id);const a=outs.get(e.from),b=ins.get(e.to),pair=e.from+'|'+e.to;
   if((a?.kind==='portal'&&a.direction!=='out')||(b?.kind==='portal'&&b.direction!=='in'))throw Error(uiText("Связь подключена к скрытой стороне портала"));
   if(!a||!b||a.node===b.node||pairs.has(pair)||(!b.row.acceptTags?.length&&!b.row.followSource&&!['modify','pass'].includes(a.row.action)&&a.row.item.trim().toLowerCase()!==b.row.item.trim().toLowerCase()))throw Error(uiText("Некорректная связь"));
+  if(e.cornerRadius!==undefined&&(!Number.isFinite(e.cornerRadius)||e.cornerRadius<0||e.cornerRadius>1000))throw Error(uiText('Некорректный радиус углов'));
   if(e.lineCapacity!==undefined&&(!Number.isFinite(e.lineCapacity)||e.lineCapacity<=0||e.lineCapacity>1e12))throw Error(uiText('Некорректная вместимость линии'));
   pairs.add(pair);e.style='straight';e.points??=[];
   if(!Array.isArray(e.points)||e.points.length>100||e.points.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)))throw Error(uiText("Некорректные точки связи"));
@@ -74,7 +75,7 @@ const requirementValue=v=>v?Number((v*(state.unit==='m'?60:1)).toPrecision(12)):
 const displayName=n=>n.name+(n.machines>1?` ×${number(n.machines)}`:'');
 const itemColor=name=>availableLibrary(true).items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(name))?.color||FactoryLibrary.defaultColor(name);
 const itemAppearance=name=>FactoryLibrary.itemAppearance(availableLibrary(true).items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(name))||{color:itemColor(name)});
-const wireDash=style=>({solid:'none',dashed:'8 5',dotted:'1 5','dash-dot':'8 4 1 4',none:'none'})[style];
+const wireDash=style=>({solid:'none',dashed:'8 5',dotted:'1 5','dash-dot':'8 4 1 4',flow:'none',none:'none'})[style];
 function outputItemName(id){return calculation?.outputs[id]?.variants?.[0]?.variant.base||portInfo(id)?.row.item||'';}
 function applyItemAppearance(){for(const n of state.nodes)for(const row of [...n.inputs,...n.outputs]){const entry=calculation?.outputs[row.id]||calculation?.inputs[row.id],name=entry?.variants?.[0]?.variant.base||row.item,appearance=itemAppearance(name);for(const port of document.querySelectorAll('[data-port="'+CSS.escape(row.id)+'"]')){const card=port.closest('.ingredient,.compact-ingredient,.routing-row,.preview-body');if(card){card.style.setProperty('--item-border-style',appearance.borderStyle);card.style.setProperty('--item-border-color',appearance.borderColor);card.style.setProperty('--item-border-width',appearance.borderWidth+'px');}}}}
 const outputColor=id=>itemColor(calculation?.outputs[id]?.variants?.[0]?.variant.base||portInfo(id)?.row.item||'');
@@ -413,6 +414,8 @@ function selectNodes(ids){selectedWirePoints.clear();selected=new Set(ids);selec
 function updateSelection(){for(const el of $('#nodes').querySelectorAll('[data-node]'))el.classList.toggle('selected',selected.has(el.dataset.node));renderBalance();drawWires();updateMode();}
 function portInfo(id){for(const n of state.nodes){const input=n.inputs.find(r=>r.id===id);if(input)return {node:n,row:input,type:'input'};const output=n.outputs.find(r=>r.id===id);if(output)return {node:n,row:output,type:'output'};}return null;}
 function portPoint(id){const info=portInfo(id);if(!info)return null;const rows=info.type==='input'?info.node.inputs:info.node.outputs;return FactoryModel.portPosition(info.node,info.type,rows.findIndex(r=>r.id===id),GRID);}
+function edgeCornerRadius(edge){return edge.cornerRadius??itemAppearance(outputItemName(edge.from)).cornerRadius;}
+function edgeLabelCenter(edge,path=edgePath(edge)){return FactoryModel.wireMidpoint(path,edgeCornerRadius(edge));}
 function edgePath(edge){const a=portPoint(edge.from),b=portPoint(edge.to);return a&&b?[a,...(edge.points||[]),b]:null;}
 let nodeGroupMarkup=null;
 function renderNodeGroups(){
@@ -430,16 +433,17 @@ function wireFlowLabel(edge){
 function wireFlowTitle(edge){const flow=calculation.flows[edge.id]||0;if(!edge.lineCapacity)return uiText('Поток: {0} шт/{1}',[fmt(flow),unit()]);return uiText('Всего {0} шт/{1} · одна линия: {2} шт/{1} · требуется линий: {3}',[fmt(flow),unit(),fmt(edge.lineCapacity),number(Math.ceil(Number((flow/edge.lineCapacity).toPrecision(12))))]);}
 let wireCapacityId=null,wireCapacityFactor=1;
 function openWireCapacity(id){
- const edge=state.edges.find(e=>e.id===id);if(!edge)return;wireCapacityId=id;wireCapacityFactor=state.unit==='m'?60:1;
+ const edge=state.edges.find(e=>e.id===id);if(!edge)return;wireCapacityId=id;wireCapacityFactor=state.unit==='m'?60:1;$('#wire-corner-radius').value=edge.cornerRadius===undefined?'':String(edge.cornerRadius);
  $('#wire-capacity-unit').textContent=uiText('Вместимость одной линии, шт/{0}',[unit()]);$('#wire-capacity-value').value=edge.lineCapacity?String(Number((edge.lineCapacity*wireCapacityFactor).toPrecision(12))):'';$('#wire-capacity-value').max=String(1e12*wireCapacityFactor);$('#wire-capacity-dialog').showModal();$('#wire-capacity-value').focus();
 }
 $('#wire-capacity-close').onclick=()=>{$('#wire-capacity-dialog').close();wireCapacityId=null;};
 $('#wire-capacity-form').onsubmit=e=>{
  e.preventDefault();const edge=state.edges.find(edge=>edge.id===wireCapacityId);if(!edge)return;const raw=$('#wire-capacity-value').value.trim(),value=raw===''?0:Number(raw)/wireCapacityFactor;
+ const radiusRaw=$('#wire-corner-radius').value.trim(),radius=radiusRaw===''?undefined:Number(radiusRaw);if(radius!==undefined&&(!Number.isFinite(radius)||radius<0||radius>1000))return toast(uiText('Радиус углов: от 0 до 1000'));
  if(!Number.isFinite(value)||value<0||value>1e12)return toast(uiText('Введите положительную вместимость или оставьте поле пустым'));
- if(value)edge.lineCapacity=value;else delete edge.lineCapacity;$('#wire-capacity-dialog').close();wireCapacityId=null;drawWires();save();
+ if(value)edge.lineCapacity=value;else delete edge.lineCapacity;if(radius===undefined)delete edge.cornerRadius;else edge.cornerRadius=radius;$('#wire-capacity-dialog').close();wireCapacityId=null;drawWires();save();
 };
-$('#wire-capacity-reset').onclick=()=>{$('#wire-capacity-value').value='';$('#wire-capacity-form').onsubmit({preventDefault(){}});};
+$('#wire-capacity-reset').onclick=()=>{$('#wire-capacity-value').value='';$('#wire-corner-radius').value='';$('#wire-capacity-form').onsubmit({preventDefault(){}});};
 
 function drawWires(){
  renderNodeGroups();
@@ -448,12 +452,13 @@ function drawWires(){
   let path=edgePath(edge);if(!path)return '';
   if(drag?.kind==='endpoint'&&drag.edgeId===edge.id&&drag.preview){path=[...path];path[drag.endpoint==='from'?0:path.length-1]=drag.preview;}
   const appearance=itemAppearance(outputItemName(edge.from));
-  const active=selectedEdge===edge.id,marked=selectedWirePoints.get(edge.id),d=FactoryModel.wirePath(path[0],path[path.length-1],path.slice(1,-1));
-  const center=FactoryModel.pathMidpoint(path),label={x:center.x+(edge.labelOffset?.x||0),y:center.y+(edge.labelOffset?.y||0)};
-  return `<g class="wire-group ${active?'selected':''}" data-edge="${esc(edge.id)}" style="--item-color:${outputColor(edge.from)};--wire-width:${appearance.lineWidth};--wire-dash:${wireDash(appearance.lineStyle)};--wire-cap:${appearance.lineStyle==='dotted'?'round':'butt'}"><path class="wire-hit" d="${d}"/>${appearance.borderStyle!=='none'&&appearance.borderWidth>0?`<path class="wire-outline" d="${d}" style="stroke:${appearance.borderColor};stroke-width:${appearance.lineWidth+2*appearance.borderWidth};stroke-dasharray:${wireDash(appearance.borderStyle)}"/>`:''}<path class="wire-line" d="${d}"/><text class="wire-label" data-wire-label="${esc(edge.id)}" dominant-baseline="central" x="${label.x}" y="${label.y}">${esc(wireFlowLabel(edge))}<title>${esc(wireFlowTitle(edge))}</title></text>${(active||altDown||marked?.size)?(edge.points||[]).map((p,j)=>uiText("<circle class=\"wire-handle{4}\" data-point=\"{0}\" cx=\"{1}\" cy=\"{2}\" r=\"{3}\"><title>Перетащить точку · двойной клик — удалить</title></circle>", [j, p.x, p.y, 5/z, marked?.has(j)?' is-selected':''])).join('')+`<circle class="wire-endpoint" data-endpoint="from" cx="${path[0].x+16}" cy="${path[0].y}" r="${5/z}"/><circle class="wire-endpoint" data-endpoint="to" cx="${path[path.length-1].x-16}" cy="${path[path.length-1].y}" r="${5/z}"/>`:''}</g>`;
+  const active=selectedEdge===edge.id,marked=selectedWirePoints.get(edge.id),d=FactoryModel.wirePath(path[0],path[path.length-1],path.slice(1,-1),edgeCornerRadius(edge));
+  const center=edgeLabelCenter(edge,path),label={x:center.x+(edge.labelOffset?.x||0),y:center.y+(edge.labelOffset?.y||0)};
+  const visiblePath=appearance.lineStyle==='flow'?FactoryModel.wireFlowArrows(path,edgeCornerRadius(edge),appearance.lineWidth*4):d;
+  return `<g class="wire-group ${active?'selected':''}" data-edge="${esc(edge.id)}" style="--item-color:${outputColor(edge.from)};--wire-width:${appearance.lineWidth};--wire-dash:${wireDash(appearance.lineStyle)};--wire-cap:${appearance.lineStyle==='dotted'?'round':'butt'}"><path class="wire-hit" d="${d}"/>${appearance.borderStyle!=='none'&&appearance.borderWidth>0?`<path class="wire-outline ${appearance.lineStyle==='flow'?'wire-flow-outline':''}" d="${visiblePath}" style="stroke:${appearance.borderColor};stroke-width:${appearance.lineStyle==='flow'?2*appearance.borderWidth:appearance.lineWidth+2*appearance.borderWidth};stroke-dasharray:${wireDash(appearance.borderStyle)}"/>`:''}<path class="wire-line ${appearance.lineStyle==='flow'?'wire-flow':''}" d="${visiblePath}"/><text class="wire-label" data-wire-label="${esc(edge.id)}" dominant-baseline="central" x="${label.x}" y="${label.y}">${esc(wireFlowLabel(edge))}<title>${esc(wireFlowTitle(edge))}</title></text>${(active||altDown||marked?.size)?(edge.points||[]).map((p,j)=>uiText("<circle class=\"wire-handle{4}\" data-point=\"{0}\" cx=\"{1}\" cy=\"{2}\" r=\"{3}\"><title>Перетащить точку · двойной клик — удалить</title></circle>", [j, p.x, p.y, 5/z, marked?.has(j)?' is-selected':''])).join('')+`<circle class="wire-endpoint" data-endpoint="from" cx="${path[0].x+16}" cy="${path[0].y}" r="${5/z}"/><circle class="wire-endpoint" data-endpoint="to" cx="${path[path.length-1].x-16}" cy="${path[path.length-1].y}" r="${5/z}"/>`:''}</g>`;
  }).join('');
  if(connection){
-  const start=portPoint(connection.port);if(start){const path=FactoryModel.wirePath(start,connection.cursor,connection.points);$('#wires').insertAdjacentHTML('beforeend',`<g class="wire-preview-group" style="--item-color:${itemColor(portInfo(connection.port).row.item)}"><path class="wire-line wire-preview" d="${path}"/>${connection.points.map(p=>`<circle class="wire-handle" cx="${p.x}" cy="${p.y}" r="${4/z}"/>`).join('')}</g>`);}
+  const start=portPoint(connection.port);if(start){const path=FactoryModel.wirePath(start,connection.cursor,connection.points,itemAppearance(portInfo(connection.port).row.item).cornerRadius);$('#wires').insertAdjacentHTML('beforeend',`<g class="wire-preview-group" style="--item-color:${itemColor(portInfo(connection.port).row.item)}"><path class="wire-line wire-preview" d="${path}"/>${connection.points.map(p=>`<circle class="wire-handle" cx="${p.x}" cy="${p.y}" r="${4/z}"/>`).join('')}</g>`);}
  }
 }
 function cleanupEdges(){state.edges=state.edges.filter(edge=>{const a=portInfo(edge.from),b=portInfo(edge.to);return a?.type==='output'&&b?.type==='input'&&a.node!==b.node&&(b.row.acceptTags?.length||b.row.followSource||['modify','pass'].includes(a.row.action)||a.row.item.trim().toLowerCase()===b.row.item.trim().toLowerCase());});}
@@ -642,7 +647,7 @@ viewport.addEventListener('pointerdown',e=>{
  if(wire){
   e.preventDefault();selected.clear();for(const el of $('#nodes').querySelectorAll('[data-node]'))el.classList.remove('selected');const edge=state.edges.find(x=>x.id===wire.dataset.edge),point=e.target.closest('[data-point]'),endpoint=e.target.closest('[data-endpoint]');
   const changed=selectedEdge!==edge.id;selectedEdge=edge.id;
-  const label=e.target.closest('[data-wire-label]');if(label){const center=FactoryModel.pathMidpoint(edgePath(edge));drag={kind:'label',edgeId:edge.id,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,original:edge.labelOffset?{...edge.labelOffset}:null,grab:{x:p.x-center.x-(edge.labelOffset?.x||0),y:p.y-center.y-(edge.labelOffset?.y||0)},moved:false};for(const group of $('#wires').querySelectorAll('.wire-group.selected'))group.classList.remove('selected');wire.classList.add('selected');renderBalance();updateMode();return;}
+  const label=e.target.closest('[data-wire-label]');if(label){const center=edgeLabelCenter(edge);drag={kind:'label',edgeId:edge.id,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,original:edge.labelOffset?{...edge.labelOffset}:null,grab:{x:p.x-center.x-(edge.labelOffset?.x||0),y:p.y-center.y-(edge.labelOffset?.y||0)},moved:false};for(const group of $('#wires').querySelectorAll('.wire-group.selected'))group.classList.remove('selected');wire.classList.add('selected');renderBalance();updateMode();return;}
   if(e.ctrlKey&&!point&&!endpoint){insertBend(edge,p,e.shiftKey);drawWires();renderBalance();save();return;}
   if(point||endpoint){drag={kind:point?'point':'endpoint',edgeId:edge.id,pointIndex:point?Number(point.dataset.point):null,endpoint:endpoint?.dataset.endpoint,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,original:structuredClone(edge.points||[]),moved:false};}
   if(changed)drawWires();renderBalance();updateMode();return;
@@ -745,7 +750,7 @@ function expandedNodeElement(n){if(n.collapsed){n.collapsed=false;render();save(
 function runContextCommand(index){const command=contextCommands[index];hideContextMenu();if(command)try{command.run();}catch(err){toast(err.message);}}
 function contextGroup(label,node,wire){
  const match=labels=>labels.some(raw=>label===uiText(raw)||label.startsWith(uiText(raw)+'…'));
- if(wire)return match(['Удалить связь'])?2:match(['Вместимость линии'])?1:0;
+ if(wire)return match(['Удалить связь'])?2:match(['Вместимость линии','Радиус углов'])?1:0;
  const groups=node?[
  ['Включить узел','Отключить узел','Включить выделенные','Отключить выделенные'],
  ['Открыть контейнер','Найти связанные порталы'],
@@ -760,7 +765,7 @@ function contextGroup(label,node,wire){
 }
 function showContextMenu(e){
  if(isEditable(e.target)&&!(e.target instanceof HTMLInputElement&&e.target.readOnly))return;e.preventDefault();if(drag)return;if(e.altKey||altDown){const h=e.target.closest('[data-point]'),w=e.target.closest('[data-edge]');if(h&&w){const edge=state.edges.find(x=>x.id===w.dataset.edge);edge?.points.splice(Number(h.dataset.point),1);drawWires();save();}return;}const p=worldPoint(e),commands=[],add=(label,run)=>commands.push({label,run}),node=state.nodes.find(n=>n.id===e.target.closest('[data-node]')?.dataset.node),wire=e.target.closest('[data-edge]');
- if(wire){const edge=state.edges.find(x=>x.id===wire.dataset.edge);if(!edge)return;selected.clear();selectedEdge=edge.id;updateSelection();const handle=e.target.closest('[data-point]'),radius=9/state.view.zoom,index=handle?Number(handle.dataset.point):(edge.points||[]).findIndex(point=>Math.hypot(point.x-p.x,point.y-p.y)<=radius);if(index>=0)add(uiText("Удалить точку"),()=>{edge.points.splice(index,1);drawWires();save();});else add(uiText("Добавить точку"),()=>{insertBend(edge,p);drawWires();save();});add(uiText('Вместимость линии…'),()=>openWireCapacity(edge.id));add(uiText("Удалить связь"),()=>{selectedEdge=edge.id;deleteEdge();});
+ if(wire){const edge=state.edges.find(x=>x.id===wire.dataset.edge);if(!edge)return;selected.clear();selectedEdge=edge.id;updateSelection();const handle=e.target.closest('[data-point]'),radius=9/state.view.zoom,index=handle?Number(handle.dataset.point):(edge.points||[]).findIndex(point=>Math.hypot(point.x-p.x,point.y-p.y)<=radius);if(index>=0)add(uiText("Удалить точку"),()=>{edge.points.splice(index,1);drawWires();save();});else add(uiText("Добавить точку"),()=>{insertBend(edge,p);drawWires();save();});add(uiText('Вместимость линии…'),()=>openWireCapacity(edge.id));add(uiText('Радиус углов…'),()=>{openWireCapacity(edge.id);$('#wire-corner-radius').focus();});add(uiText("Удалить связь"),()=>{selectedEdge=edge.id;deleteEdge();});
  }else if(node){
   if(!selected.has(node.id))selectNodes([node.id]);add(node.disabled?uiText("Включить узел"):uiText("Отключить узел"),()=>toggleNodeDisabled(node.id));
   if(node.kind==='container'){add(uiText("Открыть контейнер"),()=>enterContainer(node.id));add(uiText("Распаковать"),()=>{selected=new Set(FactoryContainers.ungroup(state,node.id,uid));render();save();});}
@@ -1028,7 +1033,7 @@ function removeRow(n,id){
 }
 function itemAppearanceFields(item){
  const a=FactoryLibrary.itemAppearance(item),options=(selected,values)=>values.map(([value,label])=>'<option value="'+value+'"'+(value===selected?' selected':'')+'>'+uiText(label)+'</option>').join('');
- return uiText('<fieldset class="item-appearance-fields"><legend>Оформление предмета</legend><label class="metadata-field">Тип обводки<select id="meta-border-style">{0}</select></label><label class="metadata-field">Цвет обводки<input id="meta-border-color" type="color" value="{1}"></label><label class="metadata-field">Толщина связи<input id="meta-line-width" type="number" min="0.5" max="12" step="any" value="{2}" required></label><label class="metadata-field">Тип связи<select id="meta-line-style">{3}</select></label><label class="metadata-field">Толщина обводки<input id="meta-border-width" type="number" min="0" max="12" step="any" value="{4}" required></label></fieldset>',[options(a.borderStyle,[['none','Без обводки'],['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки']]),a.borderColor,a.lineWidth,options(a.lineStyle,[['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки'],['dash-dot','Штрихпунктир']]),a.borderWidth]);
+ return uiText('<fieldset class="item-appearance-fields"><legend>Оформление предмета</legend><label class="metadata-field">Тип обводки<select id="meta-border-style">{0}</select></label><label class="metadata-field">Цвет обводки<input id="meta-border-color" type="color" value="{1}"></label><label class="metadata-field">Толщина связи<input id="meta-line-width" type="number" min="0.5" max="12" step="any" value="{2}" required></label><label class="metadata-field">Тип связи<select id="meta-line-style">{3}</select></label><label class="metadata-field">Толщина обводки<input id="meta-border-width" type="number" min="0" max="12" step="any" value="{4}" required></label><label class="metadata-field">Радиус углов<input id="meta-corner-radius" type="number" min="0" max="1000" step="any" value="{5}" required></label></fieldset>',[options(a.borderStyle,[['none','Без обводки'],['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки']]),a.borderColor,a.lineWidth,options(a.lineStyle,[['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки'],['dash-dot','Штрихпунктир'],['flow','Поток']]),a.borderWidth,a.cornerRadius]);
 }
 function openMetadata(target){
  metadataState=target;const fields=$('#metadata-fields');$('#metadata-delete').hidden=target.kind==='item';
@@ -1058,7 +1063,7 @@ $('#metadata-form').onsubmit=e=>{
   const creating=metadataState.kind==='row'&&metadataState.type==='output'&&$('#meta-action').value==='create';
   const data=creating?{}:FactorySemantics.data(JSON.parse($('#meta-data').value||'{}')),tags=creating?[]:parseTags($('#meta-tags').value);
   if(metadataState.kind==='item'){
-   const item=state.library.items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(metadataState.name));const appearance=FactoryLibrary.itemAppearance({...item,appearance:{borderStyle:$('#meta-border-style').value,borderColor:$('#meta-border-color').value,borderWidth:Number($('#meta-border-width').value),lineWidth:Number($('#meta-line-width').value),lineStyle:$('#meta-line-style').value}});item.tags=tags;item.data=data;item.appearance=appearance;
+   const item=state.library.items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(metadataState.name));const appearance=FactoryLibrary.itemAppearance({...item,appearance:{borderStyle:$('#meta-border-style').value,borderColor:$('#meta-border-color').value,borderWidth:Number($('#meta-border-width').value),cornerRadius:Number($('#meta-corner-radius').value),lineWidth:Number($('#meta-line-width').value),lineStyle:$('#meta-line-style').value}});item.tags=tags;item.data=data;item.appearance=appearance;
   }else{
    const n=editingNode(metadataState.nodeId),candidate=structuredClone(n),row=[...candidate.inputs,...candidate.outputs].find(r=>r.id===metadataState.rowId);
    if(metadataState.type==='input'){row.acceptTags=tags;row.matchData=data;}

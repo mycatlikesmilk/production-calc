@@ -813,5 +813,11 @@
   "Цвет подобран по иконке": "Color matched to icon",
   "Иконка выбрана": "Icon selected",
   "Иконка выбрана. Цвет можно указать вручную": "Icon selected. You can choose the color manually",
-  "Толщина обводки": "Outline width"
+  "Толщина обводки": "Outline width",
+  "Радиус углов": "Corner radius",
+  "Настройки связи": "Connection settings",
+  "По настройкам предмета": "Use item settings",
+  "Пустое поле — настройка предмета. Ноль — без скругления": "Empty uses the item setting. Zero disables rounding",
+  "Некорректный радиус углов": "Invalid corner radius",
+  "Радиус углов: от 0 до": "Corner radius: from 0 to"
 }
