@@ -115,7 +115,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   if(!Array.isArray(project.librarySets)||!project.librarySets.length||project.librarySets.length>32)throw Error(uiText("Допустимо от 1 до 32 библиотек"));
   const ids=new Set();const librarySets=project.librarySets.map(source=>{
    if(!source||typeof source.id!=='string'||!source.id||ids.has(source.id)||typeof source.name!=='string'||!source.name.trim()||source.name.length>80||typeof source.enabled!=='boolean')throw Error(uiText("Некорректная библиотека проекта"));ids.add(source.id);
-   return {id:source.id,name:source.name.trim(),enabled:source.enabled,data:ensureTypes(ensureItems(normalize(source.data)))};
+   return {id:source.id,name:source.name.trim(),enabled:source.enabled,...(typeof source.catalogFile==='string'&&source.catalogFile.length<=255&&!/[\/\\?#\u0000-\u001f]/.test(source.catalogFile)?{catalogFile:source.catalogFile}:{}),data:ensureTypes(ensureItems(normalize(source.data)))};
   });
   for(const field of ['nodeTypes','recipes']){const entityIds=new Set();for(const source of librarySets)for(const entry of source.data[field]){if(entityIds.has(entry.id))throw Error(uiText("Повторяющийся идентификатор в библиотеках проекта"));entityIds.add(entry.id);}}
   const active=librarySets.find(source=>source.id===project.activeLibraryId)||librarySets[0];return {librarySets,activeLibraryId:active.id,library:active.data};

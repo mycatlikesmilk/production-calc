@@ -83,16 +83,17 @@ const itemIconSlot=r=>`<span class="item-icon-slot" data-item-icon="${esc(r.id)}
 function updateRowIcons(n){for(const r of [...n.inputs,...n.outputs])for(const slot of document.querySelectorAll(`[data-item-icon="${CSS.escape(r.id)}"]`))slot.innerHTML=iconHTML(itemIcon(r));}
 let iconTarget=null,iconDraft,iconUploadRun=0,iconLoading=false;
 function iconObject(){if(!iconTarget)return null;if(iconTarget.kind==='item')return state.library.items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(iconTarget.name));if(iconTarget.kind==='type')return state.library.nodeTypes.find(t=>t.id===iconTarget.id);if(iconTarget.kind==='draft')return recipeDraft;return state.nodes.find(n=>n.id===iconTarget.id);}
-function showIconPreview(){try{$('#icon-preview').innerHTML=iconHTML(iconDraft)||uiText("<span>Без иконки</span>");}catch{$('#icon-preview').textContent=uiText("Используйте эмодзи или картинку");}}
-function openIconEditor(target){iconTarget=target;const object=iconObject();if(!object)return;iconUploadRun++;iconLoading=false;$('#icon-save').disabled=false;iconDraft=object[target.kind==='draft'?'recipeIcon':'icon'];$('#icon-title').textContent=(target.kind==='item'?uiText("Иконка предмета"):target.kind==='type'?uiText("Иконка типа узла"):target.kind==='draft'?uiText("Иконка рецепта"):uiText("Иконка узла"))+': '+object.name;$('#icon-text').value=iconDraft&&!iconDraft.startsWith('data:')?iconDraft:'';$('#icon-file').value='';showIconPreview();$('#icon-dialog').showModal();}
+function showIconPreview(){try{$('#icon-preview').innerHTML=iconHTML($('#icon-url').value.trim()?FactoryIcons.normalizeURL($('#icon-url').value):iconDraft)||uiText("<span>Без иконки</span>");}catch(err){$('#icon-preview').textContent=err.message;}}
+function openIconEditor(target){iconTarget=target;const object=iconObject();if(!object)return;iconUploadRun++;iconLoading=false;$('#icon-save').disabled=false;iconDraft=object[target.kind==='draft'?'recipeIcon':'icon'];$('#icon-title').textContent=(target.kind==='item'?uiText("Иконка предмета"):target.kind==='type'?uiText("Иконка типа узла"):target.kind==='draft'?uiText("Иконка рецепта"):uiText("Иконка узла"))+': '+object.name;$('#icon-text').value=iconDraft&&!iconDraft.startsWith('data:')&&!FactoryIcons.isRemote(iconDraft)?iconDraft:'';$('#icon-url').value=FactoryIcons.isRemote(iconDraft)?iconDraft:'';$('#icon-file').value='';showIconPreview();$('#icon-dialog').showModal();}
 $('#icon-close').onclick=()=>{$('#icon-dialog').close();iconUploadRun++;};
-$('#icon-text').oninput=e=>{iconUploadRun++;iconLoading=false;$('#icon-save').disabled=false;iconDraft=e.target.value;showIconPreview();};
-$('#icon-clear').onclick=()=>{iconUploadRun++;iconLoading=false;$('#icon-save').disabled=false;iconDraft=undefined;$('#icon-text').value='';$('#icon-file').value='';showIconPreview();};
+$('#icon-text').oninput=e=>{iconUploadRun++;iconLoading=false;$('#icon-save').disabled=false;iconDraft=e.target.value;$('#icon-url').value='';$('#icon-file').value='';showIconPreview();};
+$('#icon-url').oninput=e=>{iconUploadRun++;iconLoading=false;$('#icon-save').disabled=false;iconDraft=e.target.value;$('#icon-text').value='';$('#icon-file').value='';showIconPreview();};
+$('#icon-clear').onclick=()=>{iconUploadRun++;iconLoading=false;$('#icon-save').disabled=false;iconDraft=undefined;$('#icon-url').value='';$('#icon-text').value='';$('#icon-file').value='';showIconPreview();};
 $('#icon-file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;const run=++iconUploadRun;let url;
- try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2e6)throw Error(uiText("Выберите PNG, JPEG или WebP до 2 МБ"));iconLoading=true;$('#icon-save').disabled=true;url=URL.createObjectURL(file);const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error(uiText("Не удалось прочитать картинку")));img.src=url;});if(run!==iconUploadRun)return;const scale=Math.min(1,64/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);iconDraft=FactoryIcons.normalize(canvas.toDataURL('image/png'));$('#icon-text').value='';showIconPreview();}catch(err){if(run===iconUploadRun)toast(err.message);}finally{if(url)URL.revokeObjectURL(url);if(run===iconUploadRun){iconLoading=false;$('#icon-save').disabled=false;}}
+ try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2e6)throw Error(uiText("Выберите PNG, JPEG или WebP до 2 МБ"));iconLoading=true;$('#icon-save').disabled=true;url=URL.createObjectURL(file);const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error(uiText("Не удалось прочитать картинку")));img.src=url;});if(run!==iconUploadRun)return;const scale=Math.min(1,64/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);iconDraft=FactoryIcons.normalize(canvas.toDataURL('image/png'));$('#icon-url').value='';$('#icon-text').value='';showIconPreview();}catch(err){if(run===iconUploadRun)toast(err.message);}finally{if(url)URL.revokeObjectURL(url);if(run===iconUploadRun){iconLoading=false;$('#icon-save').disabled=false;}}
 };
-$('#icon-form').onsubmit=e=>{e.preventDefault();if(iconLoading)return;try{const object=iconObject();if(!object)throw Error(uiText("Объект не найден"));const icon=FactoryIcons.normalize(iconDraft),field=iconTarget.kind==='draft'?'recipeIcon':'icon';if(icon)object[field]=icon;else delete object[field];if(iconTarget.kind==='draft')renderRecipeEditor();else{render();renderLibrary();save();}$('#icon-dialog').close();iconUploadRun++;}catch(err){toast(err.message);}};
+$('#icon-form').onsubmit=e=>{e.preventDefault();if(iconLoading)return;try{const object=iconObject();if(!object)throw Error(uiText("Объект не найден"));const icon=$('#icon-url').value.trim()?FactoryIcons.normalizeURL($('#icon-url').value):FactoryIcons.normalize(iconDraft),field=iconTarget.kind==='draft'?'recipeIcon':'icon';if(icon)object[field]=icon;else delete object[field];if(iconTarget.kind==='draft')renderRecipeEditor();else{render();renderLibrary();save();}$('#icon-dialog').close();iconUploadRun++;}catch(err){toast(err.message);}};
 const snapPoint=p=>({x:FactoryModel.snap(p.x,GRID),y:FactoryModel.snap(p.y,GRID)});
 const snapWirePoint=p=>({x:FactoryModel.snapCenter(p.x,GRID),y:FactoryModel.snapCenter(p.y,GRID)});
 function worldPoint(e){const r=viewport.getBoundingClientRect(),v=state.view;return {x:(e.clientX-r.x-v.x)/v.zoom,y:(e.clientY-r.y-v.y)/v.zoom};}
@@ -784,7 +785,7 @@ window.addEventListener('keydown',e=>{
  if(e.key==='Alt'&&!isEditable(e.target)){e.preventDefault();altDown=true;viewport.classList.add('points-only');drawWires();return;}
  if(altDown)return;
  if(!$('#context-menu').hidden){if(e.key==='Escape'){hideContextMenu();e.preventDefault();}return;}
- const dialogs=['machine-type-dialog','recipe-machine-dialog','help','file-menu','connection-create-dialog','note-dialog','script-dialog','icon-dialog','metadata-dialog','resources-dialog','recipe-editor-dialog','canvas-dialog','node-type-dialog','recipe-save-dialog','portal-dialog','portal-related-dialog'],openDialog=dialogs.find(id=>$('#'+id).open);
+ const dialogs=['machine-type-dialog','recipe-machine-dialog','public-library-dialog','help','file-menu','connection-create-dialog','note-dialog','script-dialog','icon-dialog','metadata-dialog','resources-dialog','recipe-editor-dialog','canvas-dialog','node-type-dialog','recipe-save-dialog','portal-dialog','portal-related-dialog'],openDialog=dialogs.find(id=>$('#'+id).open);
  if(e.key==='Escape'&&openDialog){if(['help','file-menu'].includes(openDialog))closeModalPanel(openDialog);else $('#'+openDialog).close();e.preventDefault();return;}
  if(openDialog)return;
  if(e.key==='Escape'){
@@ -874,6 +875,7 @@ function loadProjectDocument(data){
  const imported=validate(structuredClone(data));if(storageOK)save();resetProjectEditors();navigation=[];state=imported;calculationSignature=null;drag=null;spaceDown=false;connection=null;selected.clear();selectedEdge=null;hoveredId=null;clearBrush();$('#library-panel').hidden=true;closeProjectMenu();render();resetEditorSession();save();return state;
 }
 function resetProjectEditors(){
+ publicLibraryRun++;$('#public-library-dialog').close();
  selectedWirePoints.clear();
  $('#wire-capacity-dialog').close();wireCapacityId=null;
  $('#container-group-dialog').close();containerGroupTargets=[];
@@ -1149,6 +1151,31 @@ $('#item-create').onsubmit=e=>{
 $('#library-export').onclick=()=>{
  const blob=new Blob([JSON.stringify({format:'potok-library',version:1,name:activeLibrary().name,...state.library},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=activeLibrary().name.replace(/[<>:"/\\|?*]/g,'_')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+
+let publicLibraryCatalog=[],publicLibraryStatus='idle',publicLibraryError='',publicLibraryRun=0;
+const publicLibraryConnecting=new Set();
+function renderPublicLibraryCatalog(){
+ const query=$('#public-library-search').value.trim().toLocaleLowerCase(),entries=publicLibraryCatalog.filter(e=>(e.name+' '+e.description).toLocaleLowerCase().includes(query));
+ $('#public-library-refresh').disabled=publicLibraryStatus==='loading';
+ if(publicLibraryStatus==='loading'){$('#public-library-list').innerHTML='<p class="metadata-note">'+uiText('Загрузка каталога…')+'</p>';return;}
+ if(publicLibraryStatus==='error'){$('#public-library-list').innerHTML='<p class="metadata-note" role="alert">'+esc(publicLibraryError)+'</p>';return;}
+ $('#public-library-list').innerHTML=entries.length?entries.map(entry=>{const attached=librarySets().find(source=>source.catalogFile===entry.file),pending=publicLibraryConnecting.has(entry.file);return '<article class="public-library-card"><strong>'+esc(entry.name)+'</strong>'+(entry.description?'<p>'+esc(entry.description)+'</p>':'')+'<small>'+uiText('{0} типов узлов · {1} рецептов · {2} предметов',[entry.nodeTypes,entry.recipes,entry.items])+'</small><div class="dialog-actions"><button type="button" data-connect-public-library="'+esc(entry.file)+'"'+(pending||attached?.enabled?' disabled':'')+'>'+uiText(pending?'Подключение…':attached?.enabled?'Подключена':attached?'Включить':'Подключить')+'</button></div></article>';}).join(''):'<p class="metadata-note">'+uiText(publicLibraryCatalog.length?'Ничего не найдено':'В каталоге пока нет библиотек')+'</p>';decorateUI();
+}
+async function refreshPublicLibraryCatalog(){
+ const run=++publicLibraryRun;publicLibraryStatus='loading';renderPublicLibraryCatalog();
+ try{const entries=await FactoryPublicLibraries.list();if(run!==publicLibraryRun)return;publicLibraryCatalog=entries;publicLibraryStatus='ready';}catch(error){if(run!==publicLibraryRun)return;publicLibraryError=uiText('Не удалось открыть каталог. Попробуйте обновить список.')+' '+error.message;publicLibraryStatus='error';}renderPublicLibraryCatalog();
+}
+async function openPublicLibraryCatalog(){$('#public-library-search').value='';$('#public-library-dialog').showModal();return refreshPublicLibraryCatalog();}
+async function connectPublicLibrary(file){
+ if(publicLibraryConnecting.has(file))return;const entry=publicLibraryCatalog.find(entry=>entry.file===file);if(!entry)return;const projectId=state.projectId;publicLibraryConnecting.add(file);renderPublicLibraryCatalog();
+ try{let source=librarySets().find(source=>source.catalogFile===file);if(!source){const raw=await FactoryPublicLibraries.load(file);if(state.projectId!==projectId)return;source=FactoryLibrary.attach(librarySets(),raw,entry.name,uid);source.catalogFile=file;state.librarySets.push(source);}source.enabled=true;chooseLibrary(source.id);render();renderLibrary();save();toast(uiText('Библиотека подключена'));}catch(error){toast(uiText('Не удалось подключить библиотеку: ')+error.message);}finally{publicLibraryConnecting.delete(file);renderPublicLibraryCatalog();}
+}
+$('#library-catalog').onclick=openPublicLibraryCatalog;
+$('#public-library-refresh').onclick=refreshPublicLibraryCatalog;
+$('#public-library-close').onclick=()=>$('#public-library-dialog').close();
+$('#public-library-search').oninput=renderPublicLibraryCatalog;
+$('#public-library-list').addEventListener('click',e=>{const button=e.target.closest('[data-connect-public-library]');if(button)connectPublicLibrary(button.dataset.connectPublicLibrary);});
+
 $('#library-import').onclick=()=>$('#library-file').click();
 $('#library-file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
