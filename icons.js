@@ -15,5 +15,16 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  }
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function html(value){const icon=normalize(value);if(!icon)return '';return (icon.startsWith('data:')||isRemote(icon))?`<img class="custom-icon" src="${escape(icon)}" alt="" aria-hidden="true" referrerpolicy="no-referrer" decoding="async">`:`<span class="custom-icon icon-symbol" aria-hidden="true">${escape(icon)}</span>`;}
- const api={normalize,normalizeURL,isRemote,html};if(typeof module!=='undefined')module.exports=api;else root.FactoryIcons=api;
+ function averageColor(pixels){
+  let red=0,green=0,blue=0,weight=0;for(let i=0;i+3<pixels.length;i+=4){const alpha=pixels[i+3]/255;red+=pixels[i]*alpha;green+=pixels[i+1]*alpha;blue+=pixels[i+2]*alpha;weight+=alpha;}
+  return weight?'#'+[red,green,blue].map(v=>Math.round(v/weight).toString(16).padStart(2,'0')).join(''):undefined;
+ }
+ async function suggestColor(value){
+  const icon=normalize(value);if(!icon||!root.document?.createElement)return undefined;
+  const canvas=root.document.createElement('canvas');canvas.width=canvas.height=64;const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return undefined;
+  if(icon.startsWith('data:')||isRemote(icon)){const img=new root.Image();if(isRemote(icon)){img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';}await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error(uiText('Не удалось определить цвет изображения. Можно загрузить его файлом.')));img.src=icon;});const scale=Math.min(64/img.naturalWidth,64/img.naturalHeight);context.drawImage(img,0,0,Math.max(1,Math.round(img.naturalWidth*scale)),Math.max(1,Math.round(img.naturalHeight*scale)));}
+  else{context.font='48px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';context.textAlign='center';context.textBaseline='middle';context.fillText(icon,32,32);}
+  return averageColor(context.getImageData(0,0,64,64).data);
+ }
+ const api={averageColor,suggestColor,normalize,normalizeURL,isRemote,html};if(typeof module!=='undefined')module.exports=api;else root.FactoryIcons=api;
 })(globalThis);

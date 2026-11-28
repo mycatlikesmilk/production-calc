@@ -791,5 +791,20 @@
   "Не удалось загрузить каталог или файл библиотеки": "Could not load the catalog or library file",
   "Некорректный каталог библиотек": "Invalid library catalog",
   "Некорректный файл библиотеки": "Invalid library file",
-  "Ничего не найдено": "Nothing found"
+  "Ничего не найдено": "Nothing found",
+  "Некорректный стиль предмета": "Invalid item appearance",
+  "Оформление предмета": "Item appearance",
+  "Тип обводки": "Outline style",
+  "Цвет обводки": "Outline color",
+  "Толщина связи": "Connection width",
+  "Тип связи": "Connection style",
+  "Без обводки": "No outline",
+  "Штрихпунктир": "Dash-dot",
+  "Средний цвет иконки": "Average icon color",
+  "Применить предложенный цвет": "Apply suggested color",
+  "Определяем средний цвет": "Calculating average color",
+  "Цвет по ссылке недоступен. Загрузите картинку файлом": "The linked image color is unavailable. Upload the image as a file",
+  "Не удалось определить цвет изображения. Можно загрузить его файлом": "Could not determine the image color. You can upload it as a file",
+  "Свойства и оформление предмета": "Item properties and appearance",
+  "Не удалось определить цвет. Попробуйте загрузить изображение файлом": "Could not determine the color. Try uploading the image as a file"
 }
