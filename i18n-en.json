@@ -806,5 +806,12 @@
   "Цвет по ссылке недоступен. Загрузите картинку файлом": "The linked image color is unavailable. Upload the image as a file",
   "Не удалось определить цвет изображения. Можно загрузить его файлом": "Could not determine the image color. You can upload it as a file",
   "Свойства и оформление предмета": "Item properties and appearance",
-  "Не удалось определить цвет. Попробуйте загрузить изображение файлом": "Could not determine the color. Try uploading the image as a file"
+  "Не удалось определить цвет. Попробуйте загрузить изображение файлом": "Could not determine the color. Try uploading the image as a file",
+  "Иконка нового предмета": "New item icon",
+  "Символ, эмодзи или": "Symbol, emoji or",
+  "Загрузка иконки": "Loading icon",
+  "Цвет подобран по иконке": "Color matched to icon",
+  "Иконка выбрана": "Icon selected",
+  "Иконка выбрана. Цвет можно указать вручную": "Icon selected. You can choose the color manually",
+  "Толщина обводки": "Outline width"
 }

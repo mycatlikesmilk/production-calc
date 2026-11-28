@@ -76,7 +76,7 @@ const itemColor=name=>availableLibrary(true).items.find(i=>FactoryLibrary.key(i.
 const itemAppearance=name=>FactoryLibrary.itemAppearance(availableLibrary(true).items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(name))||{color:itemColor(name)});
 const wireDash=style=>({solid:'none',dashed:'8 5',dotted:'1 5','dash-dot':'8 4 1 4',none:'none'})[style];
 function outputItemName(id){return calculation?.outputs[id]?.variants?.[0]?.variant.base||portInfo(id)?.row.item||'';}
-function applyItemAppearance(){for(const n of state.nodes)for(const row of [...n.inputs,...n.outputs]){const entry=calculation?.outputs[row.id]||calculation?.inputs[row.id],name=entry?.variants?.[0]?.variant.base||row.item,appearance=itemAppearance(name);for(const port of document.querySelectorAll('[data-port="'+CSS.escape(row.id)+'"]')){const card=port.closest('.ingredient,.compact-ingredient,.routing-row,.preview-body');if(card){card.style.setProperty('--item-border-style',appearance.borderStyle);card.style.setProperty('--item-border-color',appearance.borderColor);}}}}
+function applyItemAppearance(){for(const n of state.nodes)for(const row of [...n.inputs,...n.outputs]){const entry=calculation?.outputs[row.id]||calculation?.inputs[row.id],name=entry?.variants?.[0]?.variant.base||row.item,appearance=itemAppearance(name);for(const port of document.querySelectorAll('[data-port="'+CSS.escape(row.id)+'"]')){const card=port.closest('.ingredient,.compact-ingredient,.routing-row,.preview-body');if(card){card.style.setProperty('--item-border-style',appearance.borderStyle);card.style.setProperty('--item-border-color',appearance.borderColor);card.style.setProperty('--item-border-width',appearance.borderWidth+'px');}}}}
 const outputColor=id=>itemColor(calculation?.outputs[id]?.variants?.[0]?.variant.base||portInfo(id)?.row.item||'');
 const iconHTML=value=>FactoryIcons.html(value);
 function decorateUI(){if(typeof FactoryUIIcons!=='undefined')FactoryUIIcons.decorate(document);}
@@ -100,8 +100,8 @@ $('#icon-text').oninput=e=>{iconUploadRun++;iconLoading=false;$('#icon-save').di
 $('#icon-url').oninput=e=>{iconUploadRun++;iconLoading=false;$('#icon-save').disabled=false;iconDraft=e.target.value;$('#icon-text').value='';$('#icon-file').value='';showIconPreview();};
 $('#icon-clear').onclick=()=>{iconUploadRun++;iconLoading=false;$('#icon-save').disabled=false;iconDraft=undefined;$('#icon-url').value='';$('#icon-text').value='';$('#icon-file').value='';showIconPreview();};
 $('#icon-file').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;const run=++iconUploadRun;let url;
- try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2e6)throw Error(uiText("Выберите PNG, JPEG или WebP до 2 МБ"));iconLoading=true;$('#icon-save').disabled=true;url=URL.createObjectURL(file);const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error(uiText("Не удалось прочитать картинку")));img.src=url;});if(run!==iconUploadRun)return;const scale=Math.min(1,64/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);iconDraft=FactoryIcons.normalize(canvas.toDataURL('image/png'));$('#icon-url').value='';$('#icon-text').value='';showIconPreview();}catch(err){if(run===iconUploadRun)toast(err.message);}finally{if(url)URL.revokeObjectURL(url);if(run===iconUploadRun){iconLoading=false;$('#icon-save').disabled=false;}}
+ const file=e.target.files[0];if(!file)return;const run=++iconUploadRun;iconLoading=true;$('#icon-save').disabled=true;
+ try{const value=await FactoryIcons.fromFile(file);if(run!==iconUploadRun)return;iconDraft=value;$('#icon-url').value='';$('#icon-text').value='';showIconPreview();}catch(error){if(run===iconUploadRun)toast(error.message);}finally{if(run===iconUploadRun){iconLoading=false;$('#icon-save').disabled=false;}}
 };
 $('#icon-form').onsubmit=e=>{e.preventDefault();if(iconLoading)return;try{const object=iconObject();if(!object)throw Error(uiText("Объект не найден"));const icon=$('#icon-url').value.trim()?FactoryIcons.normalizeURL($('#icon-url').value):FactoryIcons.normalize(iconDraft),field=iconTarget.kind==='draft'?'recipeIcon':'icon';if(icon)object[field]=icon;else delete object[field];if($('#icon-use-color').checked&&iconSuggestedColor){object.color=iconSuggestedColor;if(iconTarget.kind==='type')for(const n of FactoryContainers.allNodes(projectNodes()))if(canonicalTypeId(n.typeId)===canonicalTypeId(object.id))n.color=iconSuggestedColor;}if(iconTarget.kind==='draft')renderRecipeEditor();else{render();renderLibrary();save();}$('#icon-dialog').close();iconUploadRun++;iconColorRun++;}catch(err){toast(err.message);}};
 const snapPoint=p=>({x:FactoryModel.snap(p.x,GRID),y:FactoryModel.snap(p.y,GRID)});
@@ -120,7 +120,7 @@ function availableLibrary(fallback=false){const sets=librarySets(),index=fallbac
 function canonicalTypeId(id){return availableLibrary(true).typeAliases[id]||id;}
 function libraryType(id){return availableLibrary(true).nodeTypes.find(type=>type.id===canonicalTypeId(id));}
 function recipeForCurrentCatalog(recipe){return availableLibrary().recipes.find(r=>FactoryLibrary.key(r.processType)===FactoryLibrary.key(recipe.processType||libraryType(recipe.typeId)?.name||recipe.name)&&FactoryLibrary.key(r.name)===FactoryLibrary.key(recipe.name));}
-function chooseLibrary(id){librarySets();const source=state.librarySets.find(source=>source.id===id);if(!source)return;state.activeLibraryId=id;state.library=source.data;libraryCatalogCache=[null,null];recipeTypeFilter='all';$('#library-search').value='';renderLibrary();save();}
+function chooseLibrary(id){if(id!==state.activeLibraryId)resetNewItemIcon(true);librarySets();const source=state.librarySets.find(source=>source.id===id);if(!source)return;state.activeLibraryId=id;state.library=source.data;libraryCatalogCache=[null,null];recipeTypeFilter='all';$('#library-search').value='';renderLibrary();save();}
 function createLibrary(name){const source=FactoryLibrary.attach(librarySets(),{items:[],recipes:[],nodeTypes:[]},name||'New library',uid);state.librarySets.push(source);libraryTab='nodeTypes';chooseLibrary(source.id);return source;}
 function toggleLibrary(id,enabled){const source=librarySets().find(source=>source.id===id);if(!source)return;source.enabled=enabled;libraryCatalogCache=[null,null];calculationSignature=null;render();renderLibrary();save();}
 function attachLibrary(raw,name){const source=FactoryLibrary.attach(librarySets(),raw,name,uid);state.librarySets.push(source);chooseLibrary(source.id);render();renderLibrary();save();return source;}
@@ -450,7 +450,7 @@ function drawWires(){
   const appearance=itemAppearance(outputItemName(edge.from));
   const active=selectedEdge===edge.id,marked=selectedWirePoints.get(edge.id),d=FactoryModel.wirePath(path[0],path[path.length-1],path.slice(1,-1));
   const center=FactoryModel.pathMidpoint(path),label={x:center.x+(edge.labelOffset?.x||0),y:center.y+(edge.labelOffset?.y||0)};
-  return `<g class="wire-group ${active?'selected':''}" data-edge="${esc(edge.id)}" style="--item-color:${outputColor(edge.from)};--wire-width:${appearance.lineWidth};--wire-dash:${wireDash(appearance.lineStyle)};--wire-cap:${appearance.lineStyle==='dotted'?'round':'butt'}"><path class="wire-hit" d="${d}"/>${appearance.borderStyle!=='none'?`<path class="wire-outline" d="${d}" style="stroke:${appearance.borderColor};stroke-width:${appearance.lineWidth+3};stroke-dasharray:${wireDash(appearance.borderStyle)}"/>`:''}<path class="wire-line" d="${d}"/><text class="wire-label" data-wire-label="${esc(edge.id)}" dominant-baseline="central" x="${label.x}" y="${label.y}">${esc(wireFlowLabel(edge))}<title>${esc(wireFlowTitle(edge))}</title></text>${(active||altDown||marked?.size)?(edge.points||[]).map((p,j)=>uiText("<circle class=\"wire-handle{4}\" data-point=\"{0}\" cx=\"{1}\" cy=\"{2}\" r=\"{3}\"><title>Перетащить точку · двойной клик — удалить</title></circle>", [j, p.x, p.y, 5/z, marked?.has(j)?' is-selected':''])).join('')+`<circle class="wire-endpoint" data-endpoint="from" cx="${path[0].x+16}" cy="${path[0].y}" r="${5/z}"/><circle class="wire-endpoint" data-endpoint="to" cx="${path[path.length-1].x-16}" cy="${path[path.length-1].y}" r="${5/z}"/>`:''}</g>`;
+  return `<g class="wire-group ${active?'selected':''}" data-edge="${esc(edge.id)}" style="--item-color:${outputColor(edge.from)};--wire-width:${appearance.lineWidth};--wire-dash:${wireDash(appearance.lineStyle)};--wire-cap:${appearance.lineStyle==='dotted'?'round':'butt'}"><path class="wire-hit" d="${d}"/>${appearance.borderStyle!=='none'&&appearance.borderWidth>0?`<path class="wire-outline" d="${d}" style="stroke:${appearance.borderColor};stroke-width:${appearance.lineWidth+2*appearance.borderWidth};stroke-dasharray:${wireDash(appearance.borderStyle)}"/>`:''}<path class="wire-line" d="${d}"/><text class="wire-label" data-wire-label="${esc(edge.id)}" dominant-baseline="central" x="${label.x}" y="${label.y}">${esc(wireFlowLabel(edge))}<title>${esc(wireFlowTitle(edge))}</title></text>${(active||altDown||marked?.size)?(edge.points||[]).map((p,j)=>uiText("<circle class=\"wire-handle{4}\" data-point=\"{0}\" cx=\"{1}\" cy=\"{2}\" r=\"{3}\"><title>Перетащить точку · двойной клик — удалить</title></circle>", [j, p.x, p.y, 5/z, marked?.has(j)?' is-selected':''])).join('')+`<circle class="wire-endpoint" data-endpoint="from" cx="${path[0].x+16}" cy="${path[0].y}" r="${5/z}"/><circle class="wire-endpoint" data-endpoint="to" cx="${path[path.length-1].x-16}" cy="${path[path.length-1].y}" r="${5/z}"/>`:''}</g>`;
  }).join('');
  if(connection){
   const start=portPoint(connection.port);if(start){const path=FactoryModel.wirePath(start,connection.cursor,connection.points);$('#wires').insertAdjacentHTML('beforeend',`<g class="wire-preview-group" style="--item-color:${itemColor(portInfo(connection.port).row.item)}"><path class="wire-line wire-preview" d="${path}"/>${connection.points.map(p=>`<circle class="wire-handle" cx="${p.x}" cy="${p.y}" r="${4/z}"/>`).join('')}</g>`);}
@@ -886,6 +886,7 @@ function loadProjectDocument(data){
  const imported=validate(structuredClone(data));if(storageOK)save();resetProjectEditors();navigation=[];state=imported;calculationSignature=null;drag=null;spaceDown=false;connection=null;selected.clear();selectedEdge=null;hoveredId=null;clearBrush();$('#library-panel').hidden=true;closeProjectMenu();render();resetEditorSession();save();return state;
 }
 function resetProjectEditors(){
+ resetNewItemIcon(true);
  publicLibraryRun++;$('#public-library-dialog').close();
  selectedWirePoints.clear();
  $('#wire-capacity-dialog').close();wireCapacityId=null;
@@ -1027,7 +1028,7 @@ function removeRow(n,id){
 }
 function itemAppearanceFields(item){
  const a=FactoryLibrary.itemAppearance(item),options=(selected,values)=>values.map(([value,label])=>'<option value="'+value+'"'+(value===selected?' selected':'')+'>'+uiText(label)+'</option>').join('');
- return uiText('<fieldset class="item-appearance-fields"><legend>Оформление предмета</legend><label class="metadata-field">Тип обводки<select id="meta-border-style">{0}</select></label><label class="metadata-field">Цвет обводки<input id="meta-border-color" type="color" value="{1}"></label><label class="metadata-field">Толщина связи<input id="meta-line-width" type="number" min="0.5" max="12" step="0.5" value="{2}" required></label><label class="metadata-field">Тип связи<select id="meta-line-style">{3}</select></label></fieldset>',[options(a.borderStyle,[['none','Без обводки'],['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки']]),a.borderColor,a.lineWidth,options(a.lineStyle,[['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки'],['dash-dot','Штрихпунктир']])]);
+ return uiText('<fieldset class="item-appearance-fields"><legend>Оформление предмета</legend><label class="metadata-field">Тип обводки<select id="meta-border-style">{0}</select></label><label class="metadata-field">Цвет обводки<input id="meta-border-color" type="color" value="{1}"></label><label class="metadata-field">Толщина связи<input id="meta-line-width" type="number" min="0.5" max="12" step="any" value="{2}" required></label><label class="metadata-field">Тип связи<select id="meta-line-style">{3}</select></label><label class="metadata-field">Толщина обводки<input id="meta-border-width" type="number" min="0" max="12" step="any" value="{4}" required></label></fieldset>',[options(a.borderStyle,[['none','Без обводки'],['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки']]),a.borderColor,a.lineWidth,options(a.lineStyle,[['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки'],['dash-dot','Штрихпунктир']]),a.borderWidth]);
 }
 function openMetadata(target){
  metadataState=target;const fields=$('#metadata-fields');$('#metadata-delete').hidden=target.kind==='item';
@@ -1057,7 +1058,7 @@ $('#metadata-form').onsubmit=e=>{
   const creating=metadataState.kind==='row'&&metadataState.type==='output'&&$('#meta-action').value==='create';
   const data=creating?{}:FactorySemantics.data(JSON.parse($('#meta-data').value||'{}')),tags=creating?[]:parseTags($('#meta-tags').value);
   if(metadataState.kind==='item'){
-   const item=state.library.items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(metadataState.name));const appearance=FactoryLibrary.itemAppearance({...item,appearance:{borderStyle:$('#meta-border-style').value,borderColor:$('#meta-border-color').value,lineWidth:Number($('#meta-line-width').value),lineStyle:$('#meta-line-style').value}});item.tags=tags;item.data=data;item.appearance=appearance;
+   const item=state.library.items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(metadataState.name));const appearance=FactoryLibrary.itemAppearance({...item,appearance:{borderStyle:$('#meta-border-style').value,borderColor:$('#meta-border-color').value,borderWidth:Number($('#meta-border-width').value),lineWidth:Number($('#meta-line-width').value),lineStyle:$('#meta-line-style').value}});item.tags=tags;item.data=data;item.appearance=appearance;
   }else{
    const n=editingNode(metadataState.nodeId),candidate=structuredClone(n),row=[...candidate.inputs,...candidate.outputs].find(r=>r.id===metadataState.rowId);
    if(metadataState.type==='input'){row.acceptTags=tags;row.matchData=data;}
@@ -1106,7 +1107,7 @@ function renderLibraryContent(){
  document.querySelectorAll('[data-library-tab]').forEach(b=>{const active=b.dataset.libraryTab===libraryTab;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
  $('#library-tabs').style.setProperty('--library-tab-index',String(['libraries','nodeTypes','recipes','items'].indexOf(libraryTab)));
  const managing=libraryTab==='libraries';$('#library-sources').hidden=!managing;$('#library-scope').hidden=managing;$('#library-recipe-new').hidden=libraryTab!=='recipes';$('#library-list').hidden=managing;$('#library-search').hidden=managing;$('#library-description').hidden=managing;
- $('#item-create').hidden=libraryTab!=='items';
+ $('#item-create').hidden=libraryTab!=='items';renderNewItemIcon();
  $('#type-create').hidden=libraryTab!=='nodeTypes';$('#library-recipe-type').hidden=libraryTab!=='recipes';
  if(managing)return;
  const categories=[...new Map(state.library.recipes.map(recipe=>[FactoryLibrary.key(recipe.processType),recipe.processType])).values()],filterMachine=recipeTypeFilter.startsWith('@machine:')?libraryType(recipeTypeFilter.slice(9)):null;
@@ -1159,10 +1160,25 @@ $('#library-list').addEventListener('keydown',e=>{
  if(e.key==='Enter'){e.preventDefault();e.target.blur();}
  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();e.target.value=state.library.nodeTypes.find(t=>t.id===e.target.dataset.typeName)?.name||'';e.target.blur();}
 });
+
+let newItemIcon,newItemIconRun=0,newItemIconPending=false,newItemIconError='';
+function renderNewItemIcon(){$('#item-create-icon').innerHTML=iconHTML(newItemIcon)||(typeof FactoryUIIcons!=='undefined'?FactoryUIIcons.html('imageEdit'):'◇');}
+function resetNewItemIcon(resetColor=false){newItemIconRun++;newItemIcon=undefined;newItemIconPending=false;newItemIconError='';$('#item-create-icon-value').value='';$('#item-create-icon-file').value='';$('#item-create-icon-fields').hidden=true;$('#item-create-icon-status').textContent='';$('#item-create-add').disabled=false;if(resetColor)$('#item-create-color').value='#888888';renderNewItemIcon();}
+async function setNewItemIcon(value,file=false){
+ const run=++newItemIconRun,colorBefore=$('#item-create-color').value;newItemIconPending=true;newItemIconError='';$('#item-create-add').disabled=true;$('#item-create-icon-status').textContent=uiText('Загрузка иконки…');
+ try{const icon=file?await FactoryIcons.fromFile(value):FactoryIcons.normalize(value);if(run!==newItemIconRun)return;newItemIcon=icon;if(file)$('#item-create-icon-value').value='';renderNewItemIcon();$('#item-create-icon-status').textContent=icon?uiText('Определяем средний цвет…'):'';
+  if(icon){try{const color=await FactoryIcons.suggestColor(icon);if(run!==newItemIconRun)return;const applied=color&&/^#[0-9a-f]{6}$/i.test(color)&&$('#item-create-color').value===colorBefore;if(applied)$('#item-create-color').value=color;$('#item-create-icon-status').textContent=applied?uiText('Цвет подобран по иконке'):uiText('Иконка выбрана');}catch{if(run===newItemIconRun)$('#item-create-icon-status').textContent=uiText('Иконка выбрана. Цвет можно указать вручную.');}}
+ }catch(error){if(run===newItemIconRun){newItemIconError=error.message;$('#item-create-icon-status').textContent=error.message;}}
+ finally{if(run===newItemIconRun){newItemIconPending=false;$('#item-create-add').disabled=!!newItemIconError;}}
+}
+$('#item-create-icon').onclick=()=>{$('#item-create-icon-fields').hidden=!$('#item-create-icon-fields').hidden;if(!$('#item-create-icon-fields').hidden)$('#item-create-icon-value').focus();};
+$('#item-create-icon-value').oninput=e=>{$('#item-create-icon-file').value='';setNewItemIcon(e.target.value);};
+$('#item-create-icon-file').onchange=e=>{const file=e.target.files[0];if(file)setNewItemIcon(file,true);};
+$('#item-create-icon-clear').onclick=()=>resetNewItemIcon();
 $('#item-create').onsubmit=e=>{
- e.preventDefault();const name=$('#item-create-name').value.trim();if(!name)return;
- if(state.library.items.some(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(name)))return toast(uiText("Предмет уже есть в библиотеке"));
- state.library.items.push({name,color:$('#item-create-color').value});$('#item-create-name').value='';renderLibrary();updateItemSuggestions();save();
+ e.preventDefault();const name=$('#item-create-name').value.trim();if(!name||newItemIconPending)return;if(newItemIconError)return toast(newItemIconError);
+ if(state.library.items.some(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(name)))return toast(uiText('Предмет уже есть в библиотеке'));
+ state.library.items.push({name,color:$('#item-create-color').value,...(newItemIcon?{icon:newItemIcon}:{})});$('#item-create-name').value='';resetNewItemIcon(true);renderLibrary();updateItemSuggestions();save();
 };
 $('#library-export').onclick=()=>{
  const blob=new Blob([JSON.stringify({format:'potok-library',version:1,name:activeLibrary().name,...state.library},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=activeLibrary().name.replace(/[<>:"/\\|?*]/g,'_')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);

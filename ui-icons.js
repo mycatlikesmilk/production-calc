@@ -56,7 +56,7 @@
   "grip": "M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01"
 };
  function html(name){return `<svg class="ui-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${paths[name]||paths.settings}"/></svg>`;}
- const ids={'library-catalog':['library','Каталог библиотек'],'public-library-refresh':['reset','Обновить'],'container-group-remove':['unpack','Убрать из группы'],'row-reorder-toggle':['grip','Порядок предметов'],'language-toggle':['language','Язык'],
+ const ids={'item-create-icon-clear':['close','Убрать иконку'],'library-catalog':['library','Каталог библиотек'],'public-library-refresh':['reset','Обновить'],'container-group-remove':['unpack','Убрать из группы'],'row-reorder-toggle':['grip','Порядок предметов'],'language-toggle':['language','Язык'],
   'app-menu-toggle':['menu','Меню'],'tools-toggle':['tools','Инструменты'],'unit-toggle':['clock','Единицы'],'theme-toggle':['moon','Тема'],'fit':['fit','Вся схема'],'help-toggle':['help','Управление'],'library-toggle':['library','Библиотеки'],'canvas-toggle':['grid','Сетка и фон'],'menu-toggle':['file','Проект'],
   'add-note':['text','Надпись'],'add-splitter':['splitter','Распределитель'],'add-collector':['collector','Коллектор'],'add-counter':['counter','Счётчик'],'add-source':['source','Источник'],'add-sink':['sink','Поглотитель'],'add-script':['code','Обработка данных'],'add-preview':['eye','Предпросмотр'],'add-portal':['portal','Портал'],'container-group':['layers','Группа узлов'],'group-container':['box','В контейнер'],'canvas-back':['back','Назад'],
   'connection-new-node':['plus','Новый узел'],'new-project':['plus','Новый проект'],'import':['upload','Загрузить проект'],'export':['download','Сохранить проект'],'library-export':['download','Экспорт'],'library-import':['upload','Подключить'],
@@ -69,7 +69,7 @@
   if(!root?.querySelectorAll)return;
   for(const brand of root.querySelectorAll('[data-brand-icon]'))brand.innerHTML=html('splitter');
   for(const b of root.querySelectorAll('button')){
-   if(b.dataset.port!==undefined)continue;
+   if(b.dataset.port!==undefined||b.id==='item-create-icon')continue;
    if(b.dataset.locatePortal!==undefined){const strong=b.querySelector('strong');if(strong&&!strong.querySelector('.ui-icon'))strong.insertAdjacentHTML('afterbegin',html('portal'));continue;}
    let desc=ids[b.id],compact=false;
    for(const [key,info] of Object.entries(attributes))if(b.dataset[key]!==undefined){desc=info;compact=!['editScript','editAdd','libraryEdit','machineSettings'].includes(key);break;}

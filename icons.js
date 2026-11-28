@@ -26,5 +26,9 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   else{context.font='48px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';context.textAlign='center';context.textBaseline='middle';context.fillText(icon,32,32);}
   return averageColor(context.getImageData(0,0,64,64).data);
  }
- const api={averageColor,suggestColor,normalize,normalizeURL,isRemote,html};if(typeof module!=='undefined')module.exports=api;else root.FactoryIcons=api;
+ async function fromFile(file){
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2e6)throw Error(uiText('Выберите PNG, JPEG или WebP до 2 МБ'));
+  const url=root.URL.createObjectURL(file);try{const img=new root.Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error(uiText('Не удалось прочитать картинку')));img.src=url;});const scale=Math.min(1,64/Math.max(img.naturalWidth,img.naturalHeight)),canvas=root.document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);return normalize(canvas.toDataURL('image/png'));}finally{root.URL.revokeObjectURL(url);}
+ }
+ const api={fromFile,averageColor,suggestColor,normalize,normalizeURL,isRemote,html};if(typeof module!=='undefined')module.exports=api;else root.FactoryIcons=api;
 })(globalThis);

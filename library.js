@@ -12,9 +12,9 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  function canProcess(type,recipe){if(!type||type.typeId===null&&!type.id)return true;if(type.acceptAllRecipes)return true;const category=recipe.processType||recipe.name;return (type.processTypes??[type.processType||type.name]).some(name=>key(name)===key(category));}
  function itemAppearance(item){
   const raw=item.appearance??{};if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error(uiText('Некорректный стиль предмета'));
-  const borderStyle=raw.borderStyle??'none',borderColor=raw.borderColor??item.color??'#888888',lineWidth=raw.lineWidth??1.8,lineStyle=raw.lineStyle??'solid';
-  if(!['none','solid','dashed','dotted'].includes(borderStyle)||!/^#[0-9a-f]{6}$/i.test(borderColor)||!Number.isFinite(lineWidth)||lineWidth<.5||lineWidth>12||!['solid','dashed','dotted','dash-dot'].includes(lineStyle))throw Error(uiText('Некорректный стиль предмета'));
-  return {borderStyle,borderColor,lineWidth,lineStyle};
+  const borderStyle=raw.borderStyle??'none',borderColor=raw.borderColor??item.color??'#888888',lineWidth=raw.lineWidth??1.8,lineStyle=raw.lineStyle??'solid',borderWidth=raw.borderWidth??0;
+  if(!Number.isFinite(borderWidth)||borderWidth<0||borderWidth>12||!['none','solid','dashed','dotted'].includes(borderStyle)||!/^#[0-9a-f]{6}$/i.test(borderColor)||!Number.isFinite(lineWidth)||lineWidth<.5||lineWidth>12||!['solid','dashed','dotted','dash-dot'].includes(lineStyle))throw Error(uiText('Некорректный стиль предмета'));
+  return {borderStyle,borderColor,borderWidth,lineWidth,lineStyle};
  }
  function normalize(data){
   if(!data||!Array.isArray(data.items)||!Array.isArray(data.recipes)||data.items.length>5000||data.recipes.length>500)throw Error(uiText("Некорректная библиотека"));
