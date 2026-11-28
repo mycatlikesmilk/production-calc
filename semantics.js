@@ -1,0 +1,162 @@
+(function(root){
+const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.t(message,values):message.replace(/\{(\d+)\}/g,(_,i)=>String(values[i]));
+
+ const model=typeof module!=='undefined'?require('./model.js'):root.FactoryModel;
+ const scripts=typeof module!=='undefined'?require('./scripts.js'):root.FactoryScripts;
+ const routing=n=>['splitter','collector','counter'].includes(n.kind);
+ const key=v=>String(v).trim().toLowerCase(),copy=v=>JSON.parse(JSON.stringify(v));
+ function tags(value){if(!Array.isArray(value)||value.length>100||value.some(v=>typeof v!=='string'||!v.trim()||v.length>80))throw Error(uiText("Теги должны быть списком строк"));return [...new Set(value.map(v=>key(v)))].sort();}
+ function data(value={}){
+  if(!value||Array.isArray(value)||typeof value!=='object'||JSON.stringify(value).length>20000)throw Error(uiText("Additional data должна быть JSON-объектом до 20 КБ"));
+  function check(v,depth){if(depth>12)throw Error(uiText("Слишком глубокая структура данных"));if(v&&typeof v==='object')for(const [k,item] of Object.entries(v)){if(['__proto__','constructor','prototype'].includes(k))throw Error(uiText("Недопустимое имя поля"));check(item,depth+1);}else if(typeof v==='number'&&!Number.isFinite(v))throw Error(uiText("Некорректное число"));}
+  check(value,0);return copy(value);
+ }
+ function stable(value){if(Array.isArray(value))return '['+value.map(stable).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stable(value[k])).join(',')+'}';return JSON.stringify(value);}
+ function mergeData(before,patch){const result={...before};for(const [k,v] of Object.entries(patch))result[k]=v&&typeof v==='object'&&!Array.isArray(v)?mergeData(result[k]&&typeof result[k]==='object'&&!Array.isArray(result[k])?result[k]:{},v):copy(v);return result;}
+ function subset(filter,value){return Object.entries(filter||{}).every(([k,v])=>v&&typeof v==='object'&&!Array.isArray(v)?value?.[k]&&subset(v,value[k]):stable(value?.[k])===stable(v));}
+ function change(value={}){const result={label:typeof value.label==='string'?value.label.slice(0,160):'',tagsAdd:tags(value.tagsAdd??[]),tagsRemove:tags(value.tagsRemove??[]),data:data(value.data??{})};if(value.script){scripts.compile(value.script);result.script=value.script;}return result;}
+ function normalizeRow(row,type,inputCount){
+  const result={...row};
+  if(type==='input'){delete result.chance;result.acceptTags=tags(row.acceptTags??[]);result.matchData=data(row.matchData??{});if(row.followSource!==undefined&&typeof row.followSource!=='boolean')throw Error(uiText("Некорректный режим входа"));}
+  else {result.action=['modify','pass'].includes(row.action)?row.action:'create';if(result.action==='create'){result.chance=row.chance??100;if(!Number.isFinite(result.chance)||result.chance<0||result.chance>100)throw Error(uiText("Шанс выпуска должен быть от 0 до 100%"));}else delete result.chance;result.change=change(row.change);if(result.action!=='create'){if(!Number.isInteger(row.sourceInput)||row.sourceInput<0||row.sourceInput>=inputCount)throw Error(uiText("Выберите входной предмет для изменения"));result.sourceInput=row.sourceInput;}}
+  return result;
+ }
+ function backwardFactor(n){
+  if(n.disabled||((n.efficiency??100)*(n.baseEfficiency??100))===0)return 0;const required=n.outputs.filter(r=>(r.requirement??0)>0);
+  return required.length?Math.min(1,Math.max(...required.map(r=>model.rate(n,r)>0?r.requirement/model.rate(n,r):1))):1;
+ }
+ function validateNode(n){
+  if(!['note','source','sink','preview','portal','script','splitter','collector','counter','container'].includes(n.kind)){
+   n.calculationMode??='forward';if(!['forward','backward'].includes(n.calculationMode))throw Error(uiText("Некорректное направление подсчёта"));
+  }
+  if(n.kind==='note'){
+   if(n.inputs.length||n.outputs.length)throw Error(uiText("У надписи нет входов и выходов"));
+   n.text??=uiText("Надпись");n.widthCells??=12;n.heightCells??=1;n.textColor??='#ededed';n.align??='left';
+   if(typeof n.text!=='string'||n.text.length>10000||!Number.isInteger(n.widthCells)||n.widthCells<1||n.widthCells>20||!Number.isInteger(n.heightCells)||n.heightCells<1||n.heightCells>10000||!/^#[0-9a-f]{6}$/i.test(n.textColor)||!['left','center','right'].includes(n.align))throw Error(uiText("Некорректные настройки надписи"));
+   n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];
+  }
+  if(routing(n)){
+   if(!n.inputs.length||!n.outputs.length||n.kind==='splitter'&&n.inputs.length!==1||n.kind==='collector'&&n.outputs.length!==1||n.kind==='counter'&&(n.inputs.length!==1||n.outputs.length!==1))throw Error(uiText("Неверное число портов маршрутизатора"));
+   n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];
+   for(const r of [...n.inputs,...n.outputs]){r.priority??=1;if(!Number.isInteger(r.priority)||r.priority<1||r.priority>10000)throw Error(uiText("Приоритет должен быть целым числом от 1 до 10000"));r.amount=1;}
+   if(n.kind==='counter')delete n.demand;
+   n.inputs.forEach(r=>{r.followSource=true;r.acceptTags=[];r.matchData={};});n.outputs.forEach(r=>{r.action='pass';r.sourceInput=0;r.change={};r.requirement=0;});
+  }
+  if(n.disabled!==undefined&&typeof n.disabled!=='boolean')throw Error(uiText("Некорректное состояние узла"));
+  if(n.kind==='script'){if(n.inputs.length!==1||n.outputs.length!==1)throw Error(uiText("У скрипта должен быть один вход и один выход"));n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];n.inputs[0]={...n.inputs[0],amount:1,followSource:true,acceptTags:[],matchData:{}};n.outputs[0]={...n.outputs[0],amount:1,action:'modify',sourceInput:0,requirement:0};}
+  if(n.kind==='source'){
+   n.sourceMode=n.sourceMode==='demand'?'demand':'fixed';
+   if(n.inputs.length!==0||n.outputs.length!==1)throw Error(uiText("У источника должен быть строго один выход и ни одного входа"));n.machines=1;n.efficiency=100;n.resources=[];n.outputs[0]={...n.outputs[0],action:'create',change:{},requirement:0};
+  }
+  if(n.kind==='sink'){
+   n.sinkMode=n.sinkMode==='limited'?'limited':'all';n.limit??=1;if(!Number.isFinite(n.limit)||n.limit<=0||n.limit>1e9)throw Error(uiText("Лимит должен быть больше нуля"));
+   if(n.inputs.length!==1||n.outputs.length!==0)throw Error(uiText("У поглотителя должен быть строго один вход и ни одного выхода"));n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];n.inputs[0]={...n.inputs[0],amount:1,followSource:true,acceptTags:[],matchData:{}};
+  }
+  if(n.kind==='portal'){
+   if(typeof n.channel!=='string'||!n.channel.trim()||n.channel.trim().length>80||!['in','out'].includes(n.direction))throw Error(uiText("У портала должны быть ID до 80 символов и направление"));n.channel=n.channel.trim();
+  }
+  if(n.kind==='preview'||n.kind==='portal'){
+   if(n.inputs.length!==1||n.outputs.length!==1)throw Error(uiText("У предпросмотра должен быть строго один вход и один выход"));
+   n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];n.inputs[0].acceptTags=[];n.inputs[0].matchData={};n.inputs[0].followSource=true;
+   n.outputs[0]={...n.outputs[0],action:'pass',sourceInput:0,change:{},amount:n.inputs[0].amount,requirement:0};
+  }
+  if(typeof (n.subtitle??'')!=='string'||(n.subtitle??'').length>160)throw Error(uiText("Подназвание должно быть короче 160 символов"));
+  n.inputs=n.inputs.map(r=>normalizeRow(r,'input',n.inputs.length));n.outputs=n.outputs.map(r=>normalizeRow(r,'output',n.inputs.length));
+  for(let i=0;!routing(n)&&i<n.inputs.length;i++){const amount=n.outputs.filter(r=>['modify','pass'].includes(r.action)&&r.sourceInput===i).reduce((s,r)=>s+r.amount,0);if(amount>n.inputs[i].amount+1e-9)throw Error(uiText("Нельзя изменить больше предметов, чем поступает на выбранный вход"));}
+  if(!Array.isArray(n.resources??[])||(n.resources??[]).length>100)throw Error(uiText("Некорректные глобальные ресурсы"));
+  for(const r of n.resources??[]){
+   if(typeof r.name!=='string'||!r.name.trim()||r.name.length>80||!Number.isFinite(r.amount)||Math.abs(r.amount)>1e12)throw Error(uiText("У ресурса должны быть название и сумма за штуку"));
+   const basis=resourceBasis(n,r);if(!['inputs','outputs'].includes(basis.side)||!Number.isInteger(basis.index)||!n[basis.side][basis.index])throw Error(uiText("Выберите предмет для расчёта глобального ресурса"));
+   r.side=basis.side;r.index=basis.index;
+  }
+  return n;
+ }
+ function baseVariant(row,library){
+  const definition=(library.items||[]).find(i=>key(i.name)===key(row.item));
+  const variant={base:definition?.name||row.item,tags:tags(definition?.tags??[]),data:data(definition?.data??{}),history:[]};
+  const patch=change(row.change);variant.tags=[...new Set([...variant.tags,...patch.tagsAdd])].filter(t=>!patch.tagsRemove.includes(t)).sort();variant.data=mergeData(variant.data,patch.data);return identify(variant);
+ }
+ function identify(v){v.key=stable({base:key(v.base),tags:v.tags,data:v.data,history:v.history});return v;}
+ function transform(v,row,node){
+  if(row.action==='pass')return v;
+  const id=node.id+'/'+row.id;if(v.history.some(h=>h.id===id))return null;
+  const patch=change(row.change),merged=mergeData(v.data,patch.data),initialTags=[...new Set([...v.tags,...patch.tagsAdd])].filter(t=>!patch.tagsRemove.includes(t)).sort(),processed=patch.script?scripts.run(scripts.compile(patch.script),merged,initialTags):{data:merged,tags:initialTags},next={base:v.base,tags:tags(processed.tags),data:data(processed.data),history:[...v.history,{id,recipe:node.recipeName||node.name,label:patch.label||node.recipeName||node.name,before:copy(v.data),after:copy(processed.data),tagsAdd:processed.tags.filter(t=>!v.tags.includes(t)),tagsRemove:v.tags.filter(t=>!processed.tags.includes(t)),...(patch.script?{script:patch.script}:{})}]};return identify(next);
+ }
+ function accepts(variant,row){
+  if(row.acceptVariantKey)return variant?.key===row.acceptVariantKey;
+  if(!variant)return false;
+  return ((row.acceptTags?.length)?row.acceptTags.every(t=>variant.tags.includes(key(t))):row.followSource||key(variant.base)===key(row.item))&&subset(row.matchData,variant.data);
+ }
+ function label(variant){const history=variant.history.map(h=>h.label);return variant.base+(history.length?' · '+history.join(' → '):'');}
+ function calculate(nodes,edges,library){
+  const errors=Object.create(null),attempt=(v,row,n)=>{if(n.disabled)return null;try{return transform(v,row,n);}catch(err){errors[n.id]=err.message;return null;}};
+  for(const n of nodes)if(n.kind==='preview'&&(n.inputs.length!==1||n.outputs.length!==1||edges.filter(e=>e.to===n.inputs[0].id).length>1))throw Error(uiText("Предпросмотр принимает строго один входной предмет"));
+  const registry=new Map(),inputs=new Map(),outputs=new Map();
+  for(const n of nodes){n.inputs.forEach(r=>inputs.set(r.id,{node:n,row:r}));n.outputs.forEach(r=>{outputs.set(r.id,{node:n,row:r});registry.set(r.id,new Map());if(!['modify','pass'].includes(r.action)){const v=baseVariant(r,library);registry.get(r.id).set(v.key,v);}});}
+  const candidates=input=>{const variants=new Map();for(const e of edges)if(e.to===input.id)for(const v of registry.get(e.from)?.values()||[])if(accepts(v,input))variants.set(v.key,v);if(!variants.size&&inputs.get(input.id)?.node.calculationMode==='backward'){const v=baseVariant(input,library);variants.set(v.key,v);}return [...variants.values()];};
+  let grew=true;
+  while(grew){grew=false;for(const n of nodes)for(const row of n.outputs)if(['modify','pass'].includes(row.action)){
+   const source=n.inputs[row.sourceInput];if(!source)continue;
+   for(const v of (routing(n)?[...new Map(n.inputs.flatMap(r=>candidates(r)).map(v=>[v.key,v])).values()]:candidates(source))){const next=attempt(v,row,n);if(next&&!registry.get(row.id).has(next.key)){if(registry.get(row.id).size>=64)throw Error(uiText("Более 64 вариантов в одном выходе: уточните теги входа или разорвите цикл изменений"));registry.get(row.id).set(next.key,next);grew=true;}}
+  }}
+  const expanded=[],portClones=new Map(),nodeClones=new Map();
+  const previewCapacity=Math.max(1,nodes.reduce((s,n)=>s+(n.kind==='sink'&&n.sinkMode==='limited'?(n.limit??1):!routing(n)&&!['preview','portal','sink','script'].includes(n.kind)?n.inputs.reduce((v,r)=>v+model.rate(n,r),0):0),0)+nodes.filter(n=>!routing(n)&&!['preview','portal','sink','script'].includes(n.kind)).reduce((s,n)=>s+n.outputs.reduce((v,r)=>v+model.rate(n,r),0),0));
+  function register(id,cloneId){if(!portClones.has(id))portClones.set(id,[]);portClones.get(id).push(cloneId);}
+  for(const n of nodes){
+   if(routing(n)){
+    const variants=[...new Map(n.inputs.flatMap(r=>candidates(r)).map(v=>[v.key,v])).values()];
+    for(const [j,v] of variants.entries()){
+     const id='@'+n.id+':'+j,clone={...n,id,activityGroup:n.id,inputs:[],outputs:[]};
+     for(const side of ['inputs','outputs'])n[side].forEach((r,i)=>{const row={...r,id:id+':'+side+i,routingPort:r.id,amount:previewCapacity};if(side==='inputs')row.acceptVariantKey=v.key;else{row.item=v.base;row.variant=v;}clone[side].push(row);register(r.id,row.id);});
+     expanded.push(clone);if(!nodeClones.has(n.id))nodeClones.set(n.id,[]);nodeClones.get(n.id).push(id);
+    }continue;
+   }
+   const selected=[...new Set(n.outputs.filter(r=>['modify','pass'].includes(r.action)).map(r=>r.sourceInput))];let combinations=[new Map()];
+   for(const index of selected){const choices=candidates(n.inputs[index]);combinations=combinations.flatMap(c=>choices.map(v=>new Map([...c,[index,v]])));if(combinations.length>64)throw Error(uiText("Слишком много комбинаций вариантов: уточните теги или данные входов"));}
+   if(!combinations.length)combinations=[null];
+   combinations.forEach((combination,j)=>{
+    const id=`@${n.id}:${j}`,clone={...n,id,activityGroup:n.id,...(n.calculationMode==='backward'?{planningFactor:backwardFactor(n)}:{}),efficiency:combination&&!n.disabled?(n.efficiency??100):0,inputs:[],outputs:[]};
+    n.inputs.forEach((r,i)=>{const row={...r,id:id+':i:'+i};if(combination?.has(i))row.acceptVariantKey=combination.get(i).key;clone.inputs.push(row);register(r.id,row.id);});
+    n.outputs.forEach((r,i)=>{const v=['modify','pass'].includes(r.action)?(combination?.has(r.sourceInput)?attempt(combination.get(r.sourceInput),r,n):null):baseVariant(r,library);if(!v){clone.efficiency=0;return;}const row={...r,id:id+':o:'+i,item:v.base,variant:v};clone.outputs.push(row);register(r.id,row.id);});
+    if(['preview','portal','sink','script'].includes(n.kind)){clone.seconds=1;clone.machines=1;clone.efficiency=combination&&!n.disabled?100:0;for(const row of [...clone.inputs,...clone.outputs])row.amount=n.kind==='sink'&&n.sinkMode==='limited'?n.limit:previewCapacity;}
+    if(n.kind==='source'&&n.sourceMode==='demand'){clone.seconds=1;for(const row of clone.outputs)row.amount=previewCapacity;}expanded.push(clone);if(!nodeClones.has(n.id))nodeClones.set(n.id,[]);nodeClones.get(n.id).push(id);
+   });
+  }
+  const eInputs=new Map(expanded.flatMap(n=>n.inputs.map(r=>[r.id,r]))),eOutputs=new Map(expanded.flatMap(n=>n.outputs.map(r=>[r.id,r]))),links=[];
+  for(const edge of edges)for(const from of portClones.get(edge.from)||[])for(const to of portClones.get(edge.to)||[])if(accepts(eOutputs.get(from)?.variant,eInputs.get(to)))links.push({id:edge.id+':'+links.length,from,to,original:edge.id});
+  const result=model.calculateActual(expanded,links),actual={inputs:Object.create(null),outputs:Object.create(null),flows:Object.create(null),utilization:Object.create(null),goals:Object.create(null),resourcesByNode:Object.create(null)};
+  // Availability is checked against one demand port per original input. Alternative
+  // variant combinations must not reserve or count the same supply multiple times.
+  const availabilityNodes=[...expanded.map((n,i)=>({...n,id:'supply:'+i,inputs:[],outputs:n.outputs.map(r=>({...r,amount:r.amount*(result.utilization[n.id]||0)}))})),...nodes.map((n,i)=>({...n,id:'demand:'+i,outputs:[]}))],availabilityLinks=[];
+  for(const edge of edges)for(const from of portClones.get(edge.from)||[]){const target=inputs.get(edge.to)?.row;if(target&&accepts(eOutputs.get(from)?.variant,target))availabilityLinks.push({id:'availability:'+availabilityLinks.length,from,to:edge.to});}
+  const priorityRouting=nodes.some(n=>routing(n)||n.calculationMode==='backward'||n.kind==='source'&&n.sourceMode==='demand');
+  const availability=model.calculate(availabilityNodes,availabilityLinks);
+  actual.errors=errors;actual.variantFlows=Object.create(null);for(const e of edges){actual.flows[e.id]=0;actual.variantFlows[e.id]=[];}
+  for(const e of links){const rate=result.flows[e.id]||0;actual.flows[e.original]+=rate;if(rate>1e-9)actual.variantFlows[e.original].push({variant:eOutputs.get(e.from).variant,rate});}
+  for(const n of nodes){
+   actual.utilization[n.id]=(nodeClones.get(n.id)||[]).reduce((s,id)=>s+(result.utilization[id]||0),0);
+   for(const type of ['inputs','outputs'])for(const row of n[type]){
+    const clones=(portClones.get(row.id)||[]).map(id=>result[type][id]).filter(Boolean),variantMap=new Map();
+    const entry={node:n.id,item:row.item,rate:model.rate(n,row),actualRate:clones.reduce((s,e)=>s+e.actualRate,0),variants:[]};if(n.calculationMode==='backward'&&type==='inputs')entry.rate*=backwardFactor(n);
+    if(type==='outputs'){
+     entry.sent=clones.reduce((s,e)=>s+e.sent,0);
+     for(const id of portClones.get(row.id)||[]){const v=eOutputs.get(id)?.variant,e=result.outputs[id];if(!v||!e)continue;if(!variantMap.has(v.key))variantMap.set(v.key,{variant:v,rate:0,sent:0});variantMap.get(v.key).rate+=e.actualRate;variantMap.get(v.key).sent+=e.sent;}
+    }else{
+     entry.received=clones.reduce((s,e)=>s+e.received,0);entry.available=Math.min(entry.rate,Math.max(entry.received,priorityRouting?entry.received:(availability.inputs[row.id]?.received||0)));entry.shortage=Math.max(0,entry.rate-entry.available);
+     for(const link of links)if((portClones.get(row.id)||[]).includes(link.to)){const amount=result.flows[link.id]||0,v=eOutputs.get(link.from).variant;if(!variantMap.has(v.key))variantMap.set(v.key,{variant:v,rate:0});variantMap.get(v.key).rate+=amount;}
+    }
+    entry.variants=[...variantMap.values()];if(n.kind==='source'&&n.sourceMode==='demand'&&type==='outputs'){entry.actualRate=entry.sent;entry.rate=entry.sent;for(const v of entry.variants)v.rate=v.sent;}if(routing(n)||n.kind==='preview'||n.kind==='portal'){entry.rate=entry.actualRate;entry.shortage=0;entry.passThrough=true;}actual[type][row.id]=entry;
+    if(n.kind==='sink'||n.kind==='script'){entry.rate=entry.actualRate;entry.shortage=0;}
+   }
+   const required=n.disabled?[]:n.outputs.filter(r=>(r.requirement??0)>0),met=required.length>0&&required.every(r=>actual.outputs[r.id].actualRate+1e-7>=r.requirement);actual.goals[n.id]={specified:required.length>0,met};
+   for(const r of n.inputs){const e=actual.inputs[r.id];e.physicalShortage=e.shortage;if(met&&n.calculationMode!=='backward')e.shortage=0;}
+   for(const r of n.outputs)actual.outputs[r.id].shortage=n.disabled?0:Math.max(0,(r.requirement??0)-actual.outputs[r.id].actualRate);
+   actual.resourcesByNode[n.id]=(n.resources||[]).map(r=>{const basis=resourceBasis(n,r),row=n[basis.side]?.[basis.index];return {name:r.name,rate:r.amount*(row?actual[basis.side][row.id]?.actualRate||0:0)};});
+  }
+  actual.totals=model.totalsForNodes(actual,new Set(nodes.map(n=>n.id)));actual.globalTotals=resourceTotals(actual,new Set(nodes.map(n=>n.id)));return actual;
+ }
+ function resourceTotals(calculation,ids){const totals=new Map();for(const id of ids)for(const r of calculation.resourcesByNode?.[id]||[]){const k=key(r.name);if(!totals.has(k))totals.set(k,{name:r.name,income:0,expense:0,net:0});const t=totals.get(k);t.net+=r.rate;if(r.rate>=0)t.income+=r.rate;else t.expense-=r.rate;}return [...totals.values()];}
+ function resourceBasis(n,r={}){return {side:r.side??(n.outputs.length?'outputs':'inputs'),index:r.index??0};}
+ const api={backwardFactor,tags,data,change,normalizeRow,validateNode,baseVariant,transform,accepts,label,calculate,resourceTotals,resourceBasis};
+ if(typeof module!=='undefined')module.exports=api;else root.FactorySemantics=api;
+})(globalThis);

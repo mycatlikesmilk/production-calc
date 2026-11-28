@@ -1,0 +1,486 @@
+/* Raised surfaces and inset controls share one palette in each theme. */
+:root{
+ --canvas:#25292f;--panel:#2b3037;--panel-hover:#323840;--field:#252a31;
+ --border:#49515d;--text:#edf0f4;--muted:#b0bac7;--accent:#f2f4f7;
+ --accent-soft:#ffffff0d;--grid:#313740;--wire:#9ba8b9;--port-border:#2b3037;
+ --neo-light:#454e5b66;--neo-dark:#11151bb3;--neo-edge:#ffffff0a;
+ --neo-raised:5px 5px 12px var(--neo-dark),-4px -4px 10px var(--neo-light);
+ --neo-small:2px 2px 5px var(--neo-dark),-2px -2px 5px var(--neo-light);
+ --neo-inset:inset 2px 2px 5px var(--neo-dark),inset -2px -2px 5px var(--neo-light);
+ --neo-node:3px 3px 8px var(--neo-dark),-2px -2px 6px var(--neo-light),inset 1px 1px 0 var(--neo-edge);
+ color:var(--text);background:var(--canvas)
+}
+:root[data-theme=light]{
+ --canvas:#e3e8ef;--panel:#e3e8ef;--panel-hover:#eaf0f7;--field:#e1e6ed;
+ --border:#bdc7d4;--text:#273340;--muted:#536273;--accent:#26384b;
+ --accent-soft:#213f5a0b;--grid:#d3dbe5;--wire:#778799;--port-border:#e3e8ef;
+ --neo-light:#ffffffd9;--neo-dark:#a4b0c166;--neo-edge:#ffffff99
+}
+body{background:var(--canvas)}
+.toolbar,#balance,.library-panel,.popover,dialog,.context-menu,#canvas-path{
+ background:var(--panel);border:1px solid var(--neo-edge);border-radius:12px;
+ box-shadow:var(--neo-raised);color:var(--text)
+}
+.toolbar{padding:10px}.toolbar .brand{letter-spacing:.3px}
+.toolbar .toolbar-divider,.context-divider{background:var(--border);opacity:.55;box-shadow:0 1px 0 var(--neo-light)}
+#panel-launchers button{background:var(--panel);border:1px solid var(--neo-edge);border-radius:9px;box-shadow:var(--neo-small)}
+.toolbar button,.toolbar #unit-toggle{border-radius:7px;background:transparent}
+.toolbar button:hover,.popover button:hover,.context-menu button:hover{background:var(--panel-hover);box-shadow:var(--neo-small)}
+.toolbar button:active,.popover button:active,.context-menu button:active{background:var(--field);box-shadow:var(--neo-inset)}
+.context-menu button{border-radius:7px}.context-menu{padding:6px}
+button{transition:background-color .12s,box-shadow .12s}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--wire);outline-offset:2px}
+.dialog-actions button,.library-actions button,.linked-recipe,#script-test,.recipe-card button:not(.library-icon-button),.icon-edit-control{
+ background:var(--panel);border:1px solid var(--neo-edge);border-radius:7px;box-shadow:var(--neo-small)
+}
+.dialog-actions button:hover,.library-actions button:hover,.linked-recipe:hover,.recipe-card button:hover{background:var(--panel-hover)}
+.dialog-actions button:active,.library-actions button:active,.linked-recipe:active,.recipe-card button:active{box-shadow:var(--neo-inset)}
+dialog .danger{background:var(--panel);color:var(--text)}
+dialog::backdrop{background:#10151c88;backdrop-filter:blur(3px)}
+.library-item,.recipe-card{background:var(--panel);border:1px solid var(--neo-edge);border-radius:10px;box-shadow:var(--neo-small)}
+.library-tabs{background:var(--field);border-radius:9px;box-shadow:var(--neo-inset);gap:6px}
+.library-tabs button{border-radius:6px}.library-tabs .active{background:var(--panel);box-shadow:var(--neo-small)}
+.metadata-field input:not([type=color]),.metadata-field select,.metadata-field textarea,.library-search,.library-item input:not([type=color]),.type-name,
+#type-create-name,#item-create-name,#node-type-new,#recipe-save-new-type,#recipe-save-name,.recipe-edit-row input,.resource-row input,
+.project-name-field input,#project-name,#script-sample,#script-code{
+ border:1px solid var(--neo-edge);border-radius:6px;background:var(--field);box-shadow:var(--neo-inset);color:var(--text)
+}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.8}
+input[type=color]{border-radius:5px;background:var(--field)}
+.node,.node[style*="--node-color"],.node.selected,.node.hovered,.node.selected.hovered{
+ border:0;outline:none;border-radius:8px;box-shadow:var(--neo-node);
+ background:linear-gradient(var(--node-tint,transparent),var(--node-tint,transparent)),var(--panel)
+}
+.node::after{border-radius:inherit}
+.node.selected::before{border-radius:5px}
+.node-head{border-radius:8px 8px 0 0;box-shadow:inset 0 1px 0 var(--neo-edge)}
+.node-head .node-name{border-radius:4px}
+.node-recipe-select{border-radius:5px;background:color-mix(in srgb,var(--field) 65%,transparent);box-shadow:inset 1px 1px 3px var(--neo-dark)}
+.node-settings input,.ingredient-amount input,.requirement-field input{
+ border:1px solid var(--neo-edge);border-radius:4px;background:color-mix(in srgb,var(--field) 80%,transparent);box-shadow:inset 1px 1px 3px var(--neo-dark);color:var(--text)
+}
+.node-settings input:focus,.ingredient-amount input:focus,.requirement-field input:focus{background:var(--field);border-color:var(--wire)}
+.ingredient-name{border-radius:4px}.ingredient-name:hover,.ingredient-name:focus{background:var(--field);box-shadow:var(--neo-inset)}
+.recipe-side .ingredient::after,.compact-ingredient::after{border-radius:6px;border-color:color-mix(in srgb,var(--border) 40%,transparent);box-shadow:inset 1px 1px 2px var(--neo-edge)}
+.node-tools button,.node-controls button,.routing-head button,.counter-head button,.utility-head button,.row-settings,.remove-row{border-radius:4px}
+.node-tools button:hover,.node-controls button:hover,.row-settings:hover,.remove-row:hover{box-shadow:var(--neo-small)}
+.calculation-mode[aria-pressed=true],.utility-mode-button[aria-pressed=true]{box-shadow:var(--neo-inset);background:var(--field)}
+.utility-mode-button{border-radius:5px;border:1px solid var(--neo-edge);background:var(--panel);box-shadow:var(--neo-small)}
+.utility-params input,.routing-row input,.routing-foot input{border-radius:4px;border-color:var(--neo-edge);background:var(--field);box-shadow:inset 1px 1px 3px var(--neo-dark);color:var(--text)}
+.port,.port.output{border-radius:4px;box-shadow:0 0 0 1px var(--border),1px 1px 3px var(--neo-dark)}
+.port:hover,.port.compatible{box-shadow:0 0 0 3px var(--accent-soft),1px 1px 3px var(--neo-dark)}
+.node-foot,.routing-foot{border-color:color-mix(in srgb,var(--border) 55%,transparent)}
+.note-node .note-text{background:transparent;box-shadow:none;border-radius:8px}
+#ghost .node{box-shadow:var(--neo-node)}
+.balance-heading{border-radius:12px 12px 0 0}.balance-grid.heading{background:color-mix(in srgb,var(--field) 50%,transparent)}
+.balance-short-row{border-radius:4px}#balance-body{border-color:var(--neo-edge)}
+#toast,#mode-hint{border-radius:9px;background:var(--panel);border-color:var(--neo-edge);box-shadow:var(--neo-raised)}
+#file-menu .project-menu-heading{border-radius:9px 9px 0 0}
+.wire-label{text-shadow:1px 1px 2px var(--neo-dark)}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+
+/* A consistent hierarchy: raised item cards, inset editable values, round add controls. */
+.recipe-side .ingredient::after,.compact-ingredient::after,.recipe-side>.add-row{
+ background:linear-gradient(var(--node-tint,transparent),var(--node-tint,transparent)),
+  linear-gradient(145deg,color-mix(in srgb,var(--panel) 95%,white),color-mix(in srgb,var(--panel) 95%,black));
+ border:0;box-shadow:var(--neo-small)
+}
+.recipe-side .ingredient::after{inset:6px;border-radius:8px;z-index:0}
+.compact-ingredient::after{inset:3px 4px;border-radius:6px;z-index:0}
+.recipe-side .ingredient>:not(.port),.compact-ingredient>.ingredient-title,.compact-ingredient>output{position:relative;z-index:1}
+.recipe-side>.add-row{
+ width:22px;height:22px;min-height:22px;flex:0 0 22px;align-self:center;
+ margin:1px auto;padding:0;border-radius:50%;color:var(--text)
+}
+.recipe-side>.add-row:hover{box-shadow:3px 3px 7px var(--neo-dark),-3px -3px 7px var(--neo-light)}
+.recipe-side>.add-row:active{box-shadow:var(--neo-inset)}
+
+/* Keep status outlines and focus cues; depth replaces decorative rectangles. */
+.toolbar,#balance,.library-panel,.popover,dialog,.context-menu,#canvas-path,
+.library-item,.recipe-card,.linked-recipe,.dialog-actions button,.library-actions button{border-color:transparent}
+.node-head,.node-foot,.routing-foot,#balance-body{border-color:transparent}
+.recipe-side+.recipe-side,.compact-columns>div+div{border-left:0}
+.node-settings input,.ingredient-amount input,.requirement-field input,.utility-params input,.routing-row input,.routing-foot input{border-color:transparent}
+.ingredient-name{border:0;background:transparent;box-shadow:none}
+.ingredient-name:hover{box-shadow:none}
+.ingredient-name:focus{box-shadow:var(--neo-inset);outline:1px solid var(--wire);outline-offset:-1px}
+.node.selected::before{display:none}
+.node.selected::after,.node.selected.hovered::after{border-width:2px}
+
+/* Production layout: dedicated title/actions, full-height settings, spaced cards. */
+.machine-node>.node-head{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:40px 24px;
+ height:72px;padding:2px 12px;gap:4px 8px
+}
+.machine-node>.node-head>.node-title-area{grid-column:1/-1;grid-row:1;min-width:0}
+.machine-node>.node-head>.node-title-area>.node-name{height:20px;line-height:20px;padding:0 4px;font-size:13px;font-weight:600}
+.machine-node .node-recipe-control,.machine-node .node-recipe-select{height:20px;line-height:20px}
+.machine-node>.node-head>.node-tools{grid-column:1;grid-row:2;justify-self:start;gap:8px}
+.machine-node>.node-head>.node-controls{grid-column:2;grid-row:2;justify-self:end;gap:8px}
+.machine-node .node-tools button,.machine-node .node-controls button{width:20px;height:20px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.machine-node .node-controls .node-color{width:20px;height:20px}
+.machine-node>.node-settings{height:48px;padding:4px 16px;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.machine-node>.node-settings label{display:grid;grid-template-rows:10px 26px;gap:4px;font-size:9px;line-height:10px}
+.machine-node>.node-settings input{width:100%;height:26px;min-height:26px;line-height:22px;padding:1px 6px;font-size:12px}
+.machine-node .ingredient,.machine-node .recipe-side.outputs .ingredient{height:144px;padding:16px}
+.machine-node .ingredient-fields{height:112px;grid-template-rows:24px 40px 24px 12px;gap:4px}
+.machine-node .recipe-side .ingredient::after{inset:8px;border-radius:9px}
+.machine-node .ingredient-name{height:24px;line-height:22px;padding:0 2px;font-size:12px}
+.machine-node .ingredient-amount{height:40px;grid-template-columns:minmax(0,1fr) 18px 20px 20px;grid-template-rows:22px 18px;column-gap:4px;row-gap:0}
+.machine-node .ingredient-amount input{height:22px;line-height:20px;padding:0 6px;font-size:12px}
+.machine-node .ingredient-amount>span{font-size:9px;line-height:22px}
+.machine-node .ingredient-amount button{width:20px;height:22px;padding:0}
+.machine-node .ingredient-amount output{font-size:10px;line-height:18px}
+.machine-node .requirement-field{height:24px;font-size:9px;gap:4px}
+.machine-node .requirement-field input{height:24px;line-height:20px;padding:1px 4px;font-size:11px}
+.machine-node .ingredient-balance{height:12px;line-height:12px;font-size:9px;gap:8px}
+.machine-node .recipe-side>.add-row{width:28px;height:28px;min-height:28px;flex-basis:28px;margin:10px auto}
+.machine-node>.node-foot{height:24px;padding:0 16px;gap:8px;font-size:9px}
+.machine-node .node-resources{width:20px;height:20px;padding:0}
+.collapsed-node .compact-ingredient{padding:4px 12px}
+.collapsed-node .compact-item-title{height:20px;line-height:20px}
+.collapsed-node .compact-item-title>span:not(.item-icon-slot):not(.status-dot){font-size:10px;line-height:20px}
+.collapsed-node .compact-ingredient>output{height:20px;line-height:20px;font-size:10px}
+
+/* Nodes have no external glow. Only their contents are raised or recessed. */
+:root{--neo-node:inset 1px 1px 2px var(--neo-edge),inset -1px -1px 2px var(--neo-dark)}
+
+/* One inset focus ring replaces the border-plus-outline combination. */
+input:not([type=color]):focus,input:not([type=color]):focus-visible,textarea:focus,textarea:focus-visible,select:focus,select:focus-visible{
+ border-color:transparent!important;outline:1px solid var(--wire);outline-offset:-1px
+}
+input:invalid:focus{outline-color:var(--indicator-red)}
+.note-node .note-text{min-height:0;flex:0 0 auto;font-size:18px;line-height:24px}
+.note-node .note-text:focus,.note-node .note-text:not([readonly]){outline:none;box-shadow:none}
+.note-node:focus-within::after{border-color:var(--wire)}
+
+/* Press depth is animated; connection ports keep their positioning transforms. */
+button:not(.port){transition:box-shadow .14s ease,transform .1s ease,background-color .14s ease}
+button:not(.port):not(:disabled):active{
+ transform:translateY(1px) scale(.97);box-shadow:var(--neo-inset)
+}
+.machine-node .node-tools button:active,.machine-node .node-controls button:active{box-shadow:var(--neo-inset)}
+@media(prefers-reduced-motion:reduce){button:not(.port){transition:none}button:not(.port):active{transform:none}}
+
+/* Small tools retain their cell sizes; their contents follow the same rows. */
+.utility-head{
+ display:grid;grid-template-columns:minmax(0,1fr) 44px 20px;gap:4px;
+ height:24px;padding:0 12px;align-items:center
+}
+.utility-head strong{display:flex;align-items:center;gap:4px;min-width:0;font-size:10px;font-weight:600}
+.utility-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.utility-head .node-icon-button{width:14px;height:18px;flex:0 0 14px;padding:0}
+.utility-head .node-icon-button .custom-icon{width:14px;height:14px}
+.utility-head>button[data-delete-node]{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0}
+.utility-head output,.utility-source .utility-head output,.utility-sink .utility-head output{
+ width:100%;height:20px;line-height:20px;margin:0;padding:0;min-width:0;
+ font-size:10px;font-variant-numeric:tabular-nums;text-align:right;overflow:hidden;text-overflow:ellipsis
+}
+.utility-source .utility-source-body{padding:0 12px}
+.utility-source .ingredient-title{display:grid;grid-template-columns:7px minmax(0,1fr) auto;gap:5px;height:24px;align-items:center}
+.utility-source .ingredient-title>.ingredient-name{width:100%;height:20px;line-height:20px;padding:0 3px;font-size:11px;min-width:0}
+.utility-source .utility-params{
+ display:grid;grid-template-columns:20px minmax(0,1fr) 8px minmax(0,1fr) 8px;
+ align-items:center;gap:4px;width:100%;height:24px;padding:0 0 4px;font-size:9px
+}
+.utility-source .utility-params>input{width:100%;min-width:0;height:18px;line-height:16px;padding:0 3px;font-size:10px}
+.utility-node .utility-mode-button{width:20px;height:18px;min-width:20px;flex-basis:20px;line-height:18px;font-size:13px}
+.utility-source.utility-automatic .utility-params{grid-template-columns:20px minmax(0,1fr)}
+.utility-mode-caption{font-size:10px;line-height:20px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.utility-sink .sink-caption{justify-content:flex-start;gap:5px;height:24px;padding:0 12px;font-size:11px;min-width:0}
+.utility-sink .sink-params{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:6px;height:24px;padding:0 12px 4px}
+.utility-sink.utility-unlimited .sink-params{grid-template-columns:20px minmax(0,1fr)}
+.utility-sink .sink-params input{width:100%;height:18px;line-height:16px;padding:0 6px;font-size:11px;min-width:0}
+
+.counter-head{display:grid;grid-template-columns:minmax(0,1fr) 20px;align-items:center;gap:6px;height:24px;padding:0 12px;font-size:10px;font-weight:600}
+.counter-head button{width:20px;height:20px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.counter-item{height:24px;line-height:24px;padding:0 22px;font-size:11px}
+.counter-node>.status-dot{left:10px;top:32px}
+.counter-rate{height:18px;line-height:18px;margin:1px 12px 5px;border-radius:4px;background:var(--field);box-shadow:var(--neo-inset);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.portal-head{display:grid;grid-template-columns:16px minmax(0,1fr) 20px 20px;gap:4px;padding:0 12px;height:24px;align-items:center;font-size:10px;color:var(--text)}
+.portal-head button{width:20px;height:20px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.portal-head .node-icon-button{width:16px;color:var(--text)}
+.portal-channel{width:calc(100% - 24px);height:18px;line-height:18px;margin:3px 12px;padding:0 5px;border-color:transparent;border-radius:4px;box-shadow:var(--neo-inset);font-size:11px}
+.portal-foot{height:24px;padding:0 12px;gap:4px;align-items:center}
+.portal-state{min-width:0;height:20px;line-height:20px;padding:0;font-size:10px}
+
+.routing-head{display:grid;grid-template-columns:minmax(0,1fr) 20px;height:24px;padding:0 12px;gap:6px;align-items:center}
+.routing-node>.routing-head>.node-title-area>.node-name{height:20px;line-height:20px;padding:0 2px;font-size:11px}
+.routing-head button{width:20px;height:20px;padding:0}
+.routing-ports>div+div{border-left:0}
+.routing-row{display:grid;grid-template-columns:7px minmax(0,1fr) 40px 18px;grid-template-rows:18px 20px;gap:2px 4px;height:48px;padding:4px 12px;align-items:center}
+.routing-row>.status-dot{grid-column:1;grid-row:1;width:7px}
+.routing-node .routing-row>span[data-routing-label]{grid-column:2/-1;grid-row:1;width:auto;min-width:0;font-size:10px;line-height:18px}
+.routing-node .routing-row:has([data-routing-remove])>span[data-routing-label]{grid-column:2/4}
+.routing-row>output{grid-row:2;grid-column:1/-1;min-width:0;font-size:10px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.routing-row:has(label)>output{grid-column:1/3}
+.routing-row>label{grid-row:2;grid-column:3/-1;display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:0;min-width:0;height:20px}
+.routing-priority-label{font-size:10px;line-height:20px;color:var(--muted)}
+.routing-row label input{width:40px;height:20px;line-height:18px;padding:0 4px;font-size:10px}
+.routing-row>button[data-routing-remove]{grid-row:1;grid-column:4;width:18px;height:18px;padding:0;font-size:14px;line-height:18px}
+.routing-foot{height:24px;padding:0 12px 4px;gap:6px}
+.routing-foot button{height:18px;padding:0 12px;border-radius:10px;box-shadow:var(--neo-small);font-size:10px;white-space:nowrap}
+.routing-foot>span{font-size:9px;white-space:nowrap}
+
+.script-node-head{display:grid;grid-template-columns:16px minmax(0,1fr) 20px;height:24px;padding:0 12px;gap:6px;align-items:center}
+.script-node>.script-node-head>.node-title-area>.node-name{height:20px;line-height:20px;padding:0 2px;font-size:11px}
+.script-node-head button{height:20px;width:20px;padding:0}
+.script-node-head .node-icon-button{width:16px}
+.script-io{height:48px;padding:0 10px;gap:12px}
+.script-io>div{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:0 4px;height:48px;min-width:0;font-size:11px}
+.script-io>div>span[data-script-input],.script-io>div>span[data-script-output]{flex:1;min-width:0;line-height:24px}
+.script-io>div:last-child>span[data-script-output]{text-align:right}
+.script-io-caption{display:block;flex:0 0 100%;font-size:9px;line-height:16px;color:var(--muted)}
+.script-io>div:last-child>.script-io-caption{text-align:right}
+.script-node .script-edit.icon-label-button{width:calc(100% - 24px);height:18px;min-height:18px;margin:3px 12px;padding:0 6px;gap:5px;line-height:16px;font-size:11px;border-radius:5px;box-shadow:var(--neo-small)}
+.script-edit .ui-icon{width:14px;height:14px}
+.script-status{height:24px;line-height:24px;padding:0 10px;font-size:10px}
+
+/* The status is a header fill, never a colored outline around the node. */
+.node::after,.node.hovered::after{border-color:transparent}
+.node.selected::after,.node.selected.hovered::after{border-color:var(--accent);border-width:1px}
+.node[data-status-color]>.node-head,.node[data-status-color]>.utility-head,.node[data-status-color]>.counter-head,
+.node[data-status-color]>.portal-head,.node[data-status-color]>.routing-head,.node[data-status-color]>.script-node-head{
+ background:color-mix(in srgb,var(--status-color) 28%,var(--panel));border-radius:8px 8px 0 0
+}
+
+.utility-node>.utility-head{padding:0 12px}
+
+/* Leave room between compact controls and the outer edge; ports stay on the grid. */
+.utility-head>button[data-delete-node],.counter-head button,.portal-head button,.routing-head button,.script-node-head button{height:18px}
+
+/* One quiet, rounded outline family across every control. */
+.ui-icon{shape-rendering:geometricPrecision}
+.utility-mode-button .ui-icon{width:13px;height:13px}
+.drag-grip .ui-icon{width:14px;height:16px;opacity:.65}
+.brand [data-brand-icon]{display:inline-flex;align-items:center}
+/* Title actions occupy balanced side gutters so both texts remain on the node axis. */
+.machine-node>.node-head>.machine-title-area{display:block;width:100%;height:40px}
+.machine-title-line,.machine-recipe-line{position:relative;display:block;height:20px;padding:0 26px}
+.machine-title-line>[data-name-area]{display:block;width:100%;height:20px}
+.machine-node>.node-head>.machine-title-area .node-name{width:100%;height:20px;line-height:20px;padding:0 3px;font-size:13px;font-weight:600;text-align:center}
+.machine-title-line>button,.machine-recipe-line>button{position:absolute;left:3px;top:2px;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0}
+.node-recipe-control::after{display:none}
+.node-recipe-select{padding:0 20px;cursor:pointer}
+.node-recipe-control>.custom-icon{left:3px}
+
+/* Shared popup for recipe selectors, form choices and item/resource suggestions. */
+.choice-popup{position:fixed;z-index:1000;display:flex;flex-direction:column;gap:4px;padding:6px;overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--text);border:1px solid var(--neo-edge);border-radius:9px;box-shadow:var(--neo-raised);font:12px "Exo 2",Segoe UI,sans-serif;user-select:none}
+.choice-popup>button{display:block;flex:0 0 auto;width:100%;min-height:30px;padding:7px 10px;text-align:left;line-height:1.4;white-space:normal;overflow-wrap:anywhere;border-radius:5px;color:var(--text);background:transparent;box-shadow:none;transform:none}
+.choice-popup>button:hover,.choice-popup>button.choice-active{background:var(--panel-hover);box-shadow:var(--neo-inset);transform:none}
+.choice-popup>button:active{transform:none;box-shadow:var(--neo-inset)}
+
+.choice-popup{margin:0;justify-content:flex-start;align-items:stretch}
+
+/* Compact header hit areas retain the existing SVG sizes. */
+.utility-head>button[data-delete-node],.counter-head button,.portal-head button,.routing-head button,.script-node-head button{width:16px;height:16px;padding:0;justify-self:center}
+
+/* All header actions share the same quiet surface and interaction states. */
+:is(.node-head,.utility-head,.counter-head,.portal-head,.routing-head,.script-node-head) button{
+ display:inline-flex;align-items:center;justify-content:center;padding:0;
+ border:0;border-radius:4px;background:transparent;color:var(--muted);box-shadow:none
+}
+:is(.node-head,.utility-head,.counter-head,.portal-head,.routing-head,.script-node-head) button:hover{
+ background:var(--panel-hover);color:var(--text);box-shadow:var(--neo-small)
+}
+:is(.node-head,.utility-head,.counter-head,.portal-head,.routing-head,.script-node-head) button:not(:disabled):active{
+ background:var(--field);color:var(--text);box-shadow:var(--neo-inset)
+}
+/* Header actions use the same 20px controls as the lower action row. */
+.machine-title-line>button,.machine-recipe-line>button{width:20px;height:20px;left:1px;top:0}
+.utility-head>button[data-delete-node],.counter-head button,.portal-head button,.routing-head button,.script-node-head button{width:20px;height:20px}
+.node>.node-head>.collapse-node{position:absolute;right:6px;top:4px;width:20px;height:20px;padding:0;z-index:3}
+.machine-node>.node-head>.machine-title-area{width:100%;padding:0 18px}
+.collapsed-node>.node-head{display:block;position:relative;padding:0;height:24px}
+.collapsed-node>.node-head>.node-icon-button{position:absolute;left:6px;top:2px;width:20px;height:20px}
+.collapsed-node>.node-head>.compact-title{display:block;margin:0 48px;height:24px}
+.collapsed-node>.node-head>.collapse-node{top:2px}
+.collapsed-node>.node-head>[data-inspect-node]{position:absolute;right:30px;top:2px;width:20px;height:20px;padding:0}
+
+/* A single inspector sits above graph nodes without changing their geometry. */
+#node-inspector{position:absolute;z-index:1000;width:360px;max-width:calc(100vw - 24px);transform-origin:top left;pointer-events:auto;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--neo-raised);overflow:hidden}
+.inspector-bar{height:32px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);background:var(--panel)}
+.inspector-bar button{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border-radius:4px}
+.inspector-content{min-width:0;max-height:calc(100vh - 100px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+#node-inspector .node{position:relative!important;left:0!important;top:0!important;width:100%!important;min-width:0;margin:0;border:0;outline:none;border-radius:0;box-shadow:none;cursor:default}
+#node-inspector .node::after{display:none}
+#node-inspector .port{display:none}
+#node-inspector .node-head{border-radius:0}
+#node-inspector .node-name[readonly]{cursor:text}
+/* Project and keyboard reference use the same modal layer as canvas settings. */
+#help,#file-menu{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 48px);padding:24px;overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--panel);box-shadow:var(--neo-raised)}
+#help{width:min(880px,calc(100vw - 40px));max-width:880px}
+#file-menu{width:min(420px,calc(100vw - 40px));max-width:420px}
+#help::backdrop,#file-menu::backdrop{background:#10151c88;backdrop-filter:blur(3px)}
+#help>.popover-heading,#file-menu>.project-menu-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 16px;padding:0;gap:16px;font-size:18px}
+#help #close-help,#file-menu #project-close{display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:28px;padding:0;border-radius:5px;color:var(--muted)}
+#help .help-intro{margin:0 0 20px;padding:0;border:0;font-size:12px;line-height:1.6;color:var(--muted)}
+#help .help-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px;margin:0;padding:0;align-items:start}
+#help .help-category{min-width:0}
+#help .help-category h3{margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid var(--border);font-size:14px;font-weight:600;color:var(--text)}
+#help .help-category dl{margin:0}
+#help .help-shortcut{margin:0 0 12px}
+#help .help-shortcut dt{margin:0 0 3px;font-size:12px;line-height:1.5;font-weight:600;color:var(--text)}
+#help .help-shortcut dd{margin:0;font-size:12px;line-height:1.55;color:var(--muted)}
+#help .help-calculation-note{margin:20px 0 0;padding:16px 0 0;font-size:12px;line-height:1.6;border-top:1px solid var(--border);color:var(--muted)}
+#file-menu .project-name-field{display:block;margin:0 0 20px;font-size:12px;color:var(--muted)}
+#file-menu #project-name{display:block;width:100%;margin-top:8px;padding:10px;font-size:14px;border:1px solid var(--neo-edge);border-radius:5px;background:var(--field);box-shadow:var(--neo-inset)}
+#file-menu>button{display:flex;align-items:center;justify-content:flex-start;width:100%;gap:12px;min-height:44px;margin:8px 0;padding:10px 12px;border-radius:6px;background:var(--panel);box-shadow:var(--neo-small);font-size:13px;color:var(--text)}
+#file-menu>button .button-label{color:inherit}
+#file-menu>button:hover{background:var(--panel-hover)}
+#file-menu>button:active{box-shadow:var(--neo-inset)}
+#file-menu .project-dialog-note{margin:18px 0 0;padding:0;font-size:12px;line-height:1.6;color:var(--muted)}
+@media(max-width:650px){#help .help-categories{grid-template-columns:1fr}#help,#file-menu{padding:18px;max-height:calc(100vh - 28px)}}
+/* Align title actions with the left edge of the other header controls. */
+.machine-node>.node-head>.machine-title-area{padding:0}
+.utility-head .node-icon-button{width:20px;height:20px;flex:0 0 20px}
+.portal-head{grid-template-columns:20px minmax(0,1fr) 20px 20px}
+.portal-head .node-icon-button,.script-node-head .node-icon-button{width:20px;height:20px}
+.script-node-head{grid-template-columns:20px minmax(0,1fr) 20px}
+.inspector-bar{cursor:grab;touch-action:none;user-select:none}
+.inspector-bar:active{cursor:grabbing}
+.inspector-bar button{cursor:pointer}
+/* Routers show the shared item once, then one compact line for every port. */
+.routing-item-heading{display:flex;align-items:center;justify-content:center;gap:6px;height:24px;flex:0 0 24px;padding:0 12px;color:var(--text);font-size:11px;font-weight:600}
+.routing-item-heading>span[data-routing-item]{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.routing-item-heading .item-icon-slot:empty{display:none}
+.routing-node>.routing-ports{display:block;flex:0 0 auto}
+.routing-node .routing-port-row{display:grid;grid-template-columns:7px 42px minmax(0,1fr) 50px 18px;grid-template-rows:20px;align-items:center;gap:0 4px;height:24px;padding:2px 12px}
+.routing-node .routing-port-row>.routing-port-caption{grid-row:1;grid-column:2;width:auto;min-width:0;line-height:20px;font-size:10px;color:var(--muted)}
+.routing-node .routing-port-row>output{grid-row:1;grid-column:3;text-align:right;font-size:10px;line-height:20px}
+.routing-node .routing-port-row>label{grid-row:1;grid-column:4;gap:4px;height:20px;justify-content:flex-end}
+.routing-node .routing-port-row>label input{width:34px;height:18px;line-height:16px;padding:0 4px}
+.routing-node .routing-port-row>button[data-routing-remove]{grid-row:1;grid-column:5;width:18px;height:18px}
+.routing-node .routing-port-row>.routing-priority-empty{grid-row:1;grid-column:4}
+.routing-node .routing-port-row+.routing-port-row{border-top:1px solid color-mix(in srgb,var(--border) 20%,transparent)}
+/* One left axis for all three header actions; planning sits on the node centre. */
+.machine-node>.node-head{position:relative;display:block;padding:2px 6px}
+.machine-node>.node-head>.machine-title-area{width:100%;padding:0}
+.machine-node .machine-title-line,.machine-node .machine-recipe-line{width:100%;padding:0 26px}
+.machine-node .machine-title-line>button,.machine-node .machine-recipe-line>button{left:0;top:0;width:20px;height:20px}
+.machine-node>.node-head>.node-tools{position:absolute;left:6px;top:46px;height:20px;margin:0}
+.machine-node>.node-head>.node-controls{position:absolute;right:6px;top:46px;height:20px;margin:0}
+.machine-node>.node-head>.calculation-mode{position:absolute;left:50%;top:46px;width:20px;height:20px;padding:0;transform:translateX(-50%)}
+.machine-node>.node-head>.calculation-mode:not(:disabled):active{transform:translate(-50%,1px) scale(.97)}
+.machine-node>.node-head>.calculation-mode>.ui-icon{width:14px;height:14px}
+/* Inputs lean toward their left ports, outputs toward their right ports. */
+.routing-splitter>.routing-foot{flex-direction:row-reverse}
+.routing-node .routing-port-input{margin-right:24px;border-radius:0 4px 4px 0;background:color-mix(in srgb,var(--field) 55%,transparent)}
+.routing-node .routing-port-output{margin-left:24px;border-radius:4px 0 0 4px;background:color-mix(in srgb,var(--field) 55%,transparent)}
+/* Three equally spaced header rows: type, recipe, icon. */
+.machine-node>.node-head>.machine-title-area{height:48px}
+.machine-node .machine-title-line,.machine-node .machine-recipe-line{height:24px}
+.machine-node>.node-head>.node-tools,.machine-node>.node-head>.node-controls,.machine-node>.node-head>.calculation-mode{top:50px}
+/* Direction is conveyed by the arrow, with identical surfaces in both modes. */
+.machine-node>.node-head>.calculation-mode{background:transparent;color:var(--muted);box-shadow:none}
+.machine-node>.node-head>.calculation-mode:hover{background:var(--panel-hover);color:var(--text);box-shadow:var(--neo-small)}
+.machine-node>.node-head>.calculation-mode:not(:disabled):active{background:var(--field);color:var(--text);box-shadow:var(--neo-inset);transform:translate(-50%,1px) scale(.97)}
+/* One animated segmented switch for all library sections. */
+.library-tabs{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:4px;border-radius:8px;background:var(--field);box-shadow:var(--neo-inset);isolation:isolate}
+.library-tabs::before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/4);border-radius:5px;background:var(--panel);box-shadow:var(--neo-small);transform:translateX(calc(var(--library-tab-index,2)*100%));transition:transform .2s ease;z-index:-1;pointer-events:none}
+.library-tabs button{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:34px;padding:4px 2px;gap:0;font-size:11px;border:0;border-radius:5px;background:transparent!important;box-shadow:none!important;color:var(--muted);transform:none!important;white-space:nowrap}
+.library-tabs button.active{color:var(--text);font-weight:600}
+.library-tabs button .ui-icon{display:none}
+.library-tabs button .button-label{overflow:hidden;text-overflow:ellipsis}
+.library-scope{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:11px;color:var(--muted)}
+.library-scope select{flex:1;min-width:0;width:100%;padding:7px;border:1px solid var(--neo-edge);border-radius:5px;background:var(--field);color:var(--text);font:inherit;box-shadow:var(--neo-inset)}
+#library-create{display:flex;gap:8px;margin:12px 0}
+#library-create>input{flex:1;min-width:0;width:100%;padding:8px;font-size:12px;background:var(--field);border:1px solid var(--neo-edge);border-radius:5px;box-shadow:var(--neo-inset)}
+#library-create>button{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;border-radius:5px;background:var(--panel);box-shadow:var(--neo-small);font-size:11px}
+.library-source-help{font-size:11px;line-height:1.6;color:var(--muted);margin:10px 0 14px}
+.library-source-card{padding:12px;margin-bottom:12px;border:1px solid var(--neo-edge);border-radius:8px;background:var(--panel);box-shadow:var(--neo-small)}
+.library-source-card.current{border-color:var(--border)}
+.library-source-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.library-source-heading>input{min-width:0;width:100%;height:28px;padding:4px 6px;font-size:12px;background:var(--field);border:1px solid transparent;border-radius:4px;box-shadow:var(--neo-inset)}
+.library-enable{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);white-space:nowrap;cursor:pointer}
+.library-enable input{width:14px;height:14px;accent-color:var(--accent);margin:0}
+.library-source-card>small{display:block;margin:8px 0;font-size:10px;color:var(--muted)}
+.library-source-actions{display:flex;align-items:center;gap:6px}
+.library-source-actions>span{margin-left:auto;font-size:10px;color:var(--muted)}
+.library-source-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:26px;padding:4px 8px;font-size:11px;border-radius:4px;background:var(--field)}
+.library-source-actions [data-library-move]{width:26px;padding:0;font-size:15px}
+@media(prefers-reduced-motion:reduce){.library-tabs::before{transition:none}}
+
+.recipe-card .recipe-source-note{font-size:10px;color:var(--muted);padding:5px 7px;background:var(--field);border-radius:4px}
+.machine-any{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:12px;line-height:1.5}
+.machine-any input{width:16px;height:16px;accent-color:var(--accent);margin:0}
+#machine-type-processes{font:12px "Exo 2",Segoe UI,sans-serif;resize:vertical}
+#library-recipe-new{display:flex;align-items:center;justify-content:center;gap:7px;min-height:32px;border-radius:5px;background:var(--panel);box-shadow:var(--neo-small);font-size:12px}
+#library-recipe-new:active{box-shadow:var(--neo-inset)}
+.efficiency-caption{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;white-space:nowrap}
+.effective-efficiency{font-size:9px;font-weight:600;line-height:10px;color:var(--text);font-variant-numeric:tabular-nums}
+.save-machine-switch{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-size:12px;line-height:1.5;cursor:pointer}
+.save-machine-switch input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+#recipe-save-machine-fields{padding:0 12px 12px;margin-top:10px;border-radius:6px;background:var(--field)}
+.recipe-edit-row{grid-template-columns:minmax(100px,1fr) 88px 34px 34px;align-items:center}
+.recipe-edit-row>.ingredient-title{height:34px;display:flex;align-items:center;gap:6px;min-width:0}
+.recipe-edit-row input{height:34px;line-height:18px;margin:0;padding:7px 8px;box-sizing:border-box}
+.recipe-edit-row>.ingredient-title input{flex:1;min-width:0;width:100%}
+.recipe-edit-row>button{height:34px;align-self:center;display:flex;align-items:center;justify-content:center;padding:0}
+@media(max-width:600px){.recipe-edit-row{grid-template-columns:minmax(70px,1fr) 64px 28px 28px;gap:5px}}
+#recipe-save-dialog{max-height:calc(100vh - 40px);overflow:auto}
+/* Item order is a view-only mode; handles occupy existing card gutters. */
+.toolbar #row-reorder-toggle[aria-pressed=true]{background:var(--field);box-shadow:var(--neo-inset)}
+.row-reorder-handle{position:absolute;display:flex;align-items:center;justify-content:center;left:50%;top:1px;width:26px;height:12px;padding:0;transform:translateX(-50%);z-index:5;border-radius:4px;color:var(--muted);background:var(--panel);cursor:grab;touch-action:none}
+.row-reorder-handle .ui-icon{width:12px;height:12px;transform:rotate(90deg)}
+.row-reorder-handle:hover{color:var(--text);box-shadow:var(--neo-small)}
+button.row-reorder-handle:active{transform:translateX(-50%);cursor:grabbing;box-shadow:var(--neo-inset)}
+.collapsed-node.reorder-rows .compact-ingredient{padding-right:24px}
+.collapsed-node.reorder-rows .compact-columns>div:last-child .compact-ingredient{padding-left:24px;padding-right:12px}
+.compact-ingredient>.row-reorder-handle{left:auto;right:4px;top:14px;width:14px;height:20px;transform:none}
+.compact-ingredient>.row-reorder-handle .ui-icon{transform:none}
+.compact-columns>div:last-child .compact-ingredient>.row-reorder-handle{left:4px;right:auto}
+.compact-ingredient>button.row-reorder-handle:active{transform:none}
+.row-being-dragged{opacity:.45}
+.row-drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+.row-drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
+#row-drag-preview{position:fixed;z-index:1100;pointer-events:none;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:7px 12px;border-radius:6px;border:1px solid var(--border);background:var(--panel);box-shadow:var(--neo-raised);color:var(--text);font:12px "Exo 2",Segoe UI,sans-serif}
+.node button.row-reorder-handle:not(:disabled):active{transform:translateX(-50%)}
+.node.collapsed-node button.row-reorder-handle:not(:disabled):active{transform:none}
+.row-drop-before::before,.row-drop-after::before{content:"";position:absolute;left:8px;right:8px;height:2px;border-radius:1px;background:var(--accent);z-index:8;pointer-events:none}
+.row-drop-before::before{top:0}
+.row-drop-after::before{bottom:0}
+
+/* Shared construction count remains visible in compact and detailed balances. */
+.building-counter{display:flex;align-items:center;justify-content:space-between;gap:20px;border-top:1px solid var(--border);margin-top:10px;padding-top:10px;color:var(--text);font-variant-numeric:tabular-nums}
+.building-counter output{font-weight:600}
+#container-group-dialog{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-width:440px;max-height:calc(100dvh - 32px);overflow:auto;padding:24px}
+#container-group-form>.popover-heading{gap:16px;font-size:18px;line-height:1.4;margin-bottom:22px}
+#container-group-close{flex-shrink:0}
+.group-settings-fields{display:grid;gap:16px}
+#container-group-dialog .metadata-field{margin:0;font-size:12px;line-height:1.4}
+#container-group-dialog .metadata-field input,#container-group-dialog .metadata-field select{box-sizing:border-box;min-width:0;width:100%;min-height:40px;margin-top:7px;padding:10px 12px;font-size:14px;line-height:20px}
+#container-group-dialog .metadata-note{margin:18px 0 0;font-size:12px;line-height:1.6;color:var(--muted)}
+#container-group-dialog .dialog-actions{gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
+#container-group-dialog .dialog-actions button{min-height:36px;font-size:12px}
+#container-group-remove{margin-right:auto}
+@media(max-width:440px){#container-group-dialog{padding:20px}#container-group-dialog .dialog-actions{gap:10px}#container-group-remove{margin-right:0}}
+.container-actions{gap:6px}
+
+#balance .building-counter{flex-shrink:0;margin:0 14px;padding:10px 0;font-size:12px}
+#balance.compact .building-counter{margin:0 10px;padding:8px 0}
+
+#wire-capacity-dialog{width:360px;max-width:calc(100vw - 40px)}
+#wire-capacity-dialog p{font-size:13px;line-height:1.5;color:var(--muted)}
+
+#building-count{width:100%;max-height:150px;overflow:auto}
+#building-count .balance-empty{padding:0}
+#node-groups{position:absolute;inset:0;pointer-events:none}
+.node-group-frame{position:absolute;border:1px dashed var(--muted);border-radius:6px;pointer-events:none;opacity:.8}
+.node-group-frame>button{position:absolute;left:8px;top:4px;padding:2px 8px;font-size:12px;line-height:20px;background:var(--panel);color:var(--text);pointer-events:auto;border-radius:4px}
+
+#context-menu .context-divider{height:1px;margin:8px 5px;background:var(--muted);opacity:.35;box-shadow:none}
+
+.recent-projects-section{border-top:1px solid var(--border);margin-top:18px;padding-top:16px}
+.recent-projects-section h3{font-size:13px;margin:0 0 10px;font-weight:600}
+#recent-projects{display:grid;gap:8px;max-height:220px;overflow:auto}
+#recent-projects button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;border-radius:7px;box-shadow:var(--neo-small);background:var(--panel);font-size:12px;text-align:left}
+#recent-projects button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#recent-projects button>small{font-size:10px;color:var(--muted)}
+#recent-projects button[aria-current=true]{box-shadow:var(--neo-inset)}
+#recent-projects button:hover{background:var(--panel-hover)}
+#recent-projects button:active{box-shadow:var(--neo-inset)}
+#node-type-dialog .metadata-field input{font-size:13px}
+
+.wire-handle.is-selected{fill:var(--item-color,var(--accent));stroke:var(--text);stroke-width:2}
