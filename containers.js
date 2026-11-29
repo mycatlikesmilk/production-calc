@@ -28,7 +28,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   if(node.kind!=='container')return;
   const multiplier=inherited*groupFactor(node);
   for(const n of node.content.nodes)refresh(n,library,multiplier);
-  const signature=JSON.stringify([multiplier,allNodes(node.content.nodes).map(n=>[n.id,n.kind,n.disabled,n.calculationMode,n.sourceMode,n.sinkMode,n.limit,n.channel,n.direction,n.seconds,n.machines,n.efficiency,n.baseEfficiency,n.multiplierGroup,n.inputs,n.outputs,n.resources]),scenes(node.content).map(s=>s.edges.map(e=>[e.id,e.from,e.to])),node.exposed,library.items]);if(cache.get(node)===signature)return;
+  const signature=JSON.stringify([multiplier,allNodes(node.content.nodes).map(n=>[n.id,n.kind,n.disabled,n.calculationMode,n.sourceMode,n.sinkMode,n.limit,n.channel,n.direction,n.seconds,n.machines,n.efficiency,n.baseEfficiency,n.multiplierGroup,n.inputs,n.outputs,n.resources,n.consumers,n.passiveResources]),scenes(node.content).map(s=>s.edges.map(e=>[e.id,e.from,e.to])),node.exposed,library.items]);if(cache.get(node)===signature)return;
   const flat=flatten(node.content.nodes,node.content.edges,multiplier),actual=S.calculate(flat.nodes,flat.edges,library);
   const prepared=flat.nodes.map(n=>({...n,disabled:false,inputs:n.inputs.map(r=>n.kind==='sink'?{...r,amount:actual.inputs[r.id]?.actualRate||0}:n.calculationMode==='backward'?{...r,amount:r.amount*S.backwardFactor(n)}:r),outputs:n.outputs.map(r=>({...r,...(n.calculationMode==='backward'?{amount:r.amount*S.backwardFactor(n)}:{}),variant:actual.outputs[r.id]?.variants[0]?.variant||(!['modify','pass'].includes(r.action)?S.baseVariant(r,library):undefined)}))}));
   const nominal=M.calculate(prepared,flat.edges),groups={inputs:new Map(),outputs:new Map()};
@@ -37,8 +37,8 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
    let amount=entries.reduce((sum,e)=>sum+(side==='inputs'&&actual.goals[e.node]?.met&&n.calculationMode!=='backward'?0:Math.max(0,e.rate-(side==='inputs'?e.received:e.sent))),0);
    if(side==='outputs')amount=Math.max(amount,ids.reduce((sum,id)=>{const e=actual.outputs[id];return sum+Math.max(0,(e?.actualRate||0)-(e?.sent||0));},0));
    if((node.exposed||[]).includes(r.id))amount=Math.max(amount,entries.reduce((sum,e)=>sum+e.rate,0),n.kind==='sink'||r.unbounded?1:0);
-   const k=key(r.item)+(side==='inputs'?JSON.stringify([r.acceptTags||[],r.matchData||{},!!r.followSource]):'');
-   if(!groups[side].has(k))groups[side].set(k,{item:r.item,amount:0,members:[],unbounded:side==='inputs',...(side==='inputs'?{acceptTags:r.acceptTags||[],matchData:r.matchData||{},followSource:!!r.followSource}:{})});
+   const k=key(r.item)+(side==='inputs'?JSON.stringify([r.acceptTags||[],r.matchData||{},!!r.followSource,r.fuelConsumer]):'');
+   if(!groups[side].has(k))groups[side].set(k,{item:r.item,amount:0,members:[],unbounded:side==='inputs',...(side==='inputs'?{acceptTags:r.acceptTags||[],matchData:r.matchData||{},followSource:!!r.followSource,...(r.fuelConsumer?{fuelConsumer:r.fuelConsumer}:{})}:{})});
    const group=groups[side].get(k);group.amount+=amount;group.members.push(r.id);group.unbounded=group.unbounded&&(n.kind==='sink'||!!r.unbounded);if(side==='outputs')group.action='pass';
   }
   for(const side of ['inputs','outputs']){

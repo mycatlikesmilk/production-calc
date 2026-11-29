@@ -2,6 +2,7 @@
 const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.t(message,values):message.replace(/\{(\d+)\}/g,(_,i)=>String(values[i]));
 
  const model=typeof module!=='undefined'?require('./model.js'):root.FactoryModel;
+ const consumption=typeof module!=='undefined'?require('./consumption.js'):root.FactoryConsumption;
  const scripts=typeof module!=='undefined'?require('./scripts.js'):root.FactoryScripts;
  const routing=n=>['splitter','collector','counter'].includes(n.kind);
  const key=v=>String(v).trim().toLowerCase(),copy=v=>JSON.parse(JSON.stringify(v));
@@ -26,9 +27,11 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   return required.length?Math.min(1,Math.max(...required.map(r=>model.rate(n,r)>0?r.requirement/model.rate(n,r):1))):1;
  }
  function validateNode(n){
-  if(!['note','source','sink','preview','portal','script','splitter','collector','counter','container'].includes(n.kind)){
+  if(!['note','source','sink','preview','portal','script','splitter','collector','counter','container','passive'].includes(n.kind)){
    n.calculationMode??='forward';if(!['forward','backward'].includes(n.calculationMode))throw Error(uiText("Некорректное направление подсчёта"));
   }
+  if(n.kind==='passive'){if(n.inputs.length||n.outputs.length)throw Error(uiText('У пассивного дохода нет портов'));n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];if(!Array.isArray(n.passiveResources)||n.passiveResources.length>100||n.passiveResources.some(r=>!r.name?.trim()||r.name.length>80||!Number.isFinite(r.rate)||Math.abs(r.rate)>1e15||!['J',undefined].includes(r.unit)))throw Error(uiText('Некорректный пассивный доход'));}
+  if(n.consumers)n.consumers=consumption.normalize(n.consumers);
   if(n.kind==='note'){
    if(n.inputs.length||n.outputs.length)throw Error(uiText("У надписи нет входов и выходов"));
    n.text??=uiText("Надпись");n.widthCells??=12;n.heightCells??=1;n.textColor??='#ededed';n.align??='left';
@@ -66,25 +69,26 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   if(!Array.isArray(n.resources??[])||(n.resources??[]).length>100)throw Error(uiText("Некорректные глобальные ресурсы"));
   for(const r of n.resources??[]){
    if(typeof r.name!=='string'||!r.name.trim()||r.name.length>80||!Number.isFinite(r.amount)||Math.abs(r.amount)>1e12)throw Error(uiText("У ресурса должны быть название и сумма за штуку"));
-   const basis=resourceBasis(n,r);if(!['inputs','outputs'].includes(basis.side)||!Number.isInteger(basis.index)||!n[basis.side][basis.index])throw Error(uiText("Выберите предмет для расчёта глобального ресурса"));
+   const basis=resourceBasis(n,r);if(!['inputs','outputs'].includes(basis.side)||!Number.isInteger(basis.index)||!n[basis.side][basis.index]||n[basis.side][basis.index].consumerId)throw Error(uiText("Выберите предмет для расчёта глобального ресурса"));
    r.side=basis.side;r.index=basis.index;
   }
   return n;
  }
  function baseVariant(row,library){
   const definition=(library.items||[]).find(i=>key(i.name)===key(row.item));
-  const variant={base:definition?.name||row.item,tags:tags(definition?.tags??[]),data:data(definition?.data??{}),history:[]};
+  const variant={base:definition?.name||row.item,tags:tags(definition?.tags??[]),data:data(definition?.data??{}),history:[],...(definition?.fuel?{fuel:consumption.fuel(definition.fuel)}:{})};
   const patch=change(row.change);variant.tags=[...new Set([...variant.tags,...patch.tagsAdd])].filter(t=>!patch.tagsRemove.includes(t)).sort();variant.data=mergeData(variant.data,patch.data);return identify(variant);
  }
  function identify(v){v.key=stable({base:key(v.base),tags:v.tags,data:v.data,history:v.history});return v;}
  function transform(v,row,node){
   if(row.action==='pass')return v;
   const id=node.id+'/'+row.id;if(v.history.some(h=>h.id===id))return null;
-  const patch=change(row.change),merged=mergeData(v.data,patch.data),initialTags=[...new Set([...v.tags,...patch.tagsAdd])].filter(t=>!patch.tagsRemove.includes(t)).sort(),processed=patch.script?scripts.run(scripts.compile(patch.script),merged,initialTags):{data:merged,tags:initialTags},next={base:v.base,tags:tags(processed.tags),data:data(processed.data),history:[...v.history,{id,recipe:node.recipeName||node.name,label:patch.label||node.recipeName||node.name,before:copy(v.data),after:copy(processed.data),tagsAdd:processed.tags.filter(t=>!v.tags.includes(t)),tagsRemove:v.tags.filter(t=>!processed.tags.includes(t)),...(patch.script?{script:patch.script}:{})}]};return identify(next);
+  const patch=change(row.change),merged=mergeData(v.data,patch.data),initialTags=[...new Set([...v.tags,...patch.tagsAdd])].filter(t=>!patch.tagsRemove.includes(t)).sort(),processed=patch.script?scripts.run(scripts.compile(patch.script),merged,initialTags):{data:merged,tags:initialTags},next={...(v.fuel?{fuel:v.fuel}:{}),base:v.base,tags:tags(processed.tags),data:data(processed.data),history:[...v.history,{id,recipe:node.recipeName||node.name,label:patch.label||node.recipeName||node.name,before:copy(v.data),after:copy(processed.data),tagsAdd:processed.tags.filter(t=>!v.tags.includes(t)),tagsRemove:v.tags.filter(t=>!processed.tags.includes(t)),...(patch.script?{script:patch.script}:{})}]};return identify(next);
  }
  function accepts(variant,row){
   if(row.acceptVariantKey)return variant?.key===row.acceptVariantKey;
   if(!variant)return false;
+  if(row.fuelConsumer)return consumption.accepts(variant,row.fuelConsumer);
   return ((row.acceptTags?.length)?row.acceptTags.every(t=>variant.tags.includes(key(t))):row.followSource||key(variant.base)===key(row.item))&&subset(row.matchData,variant.data);
  }
  function label(variant){const history=variant.history.map(h=>h.label);return variant.base+(history.length?' · '+history.join(' → '):'');}
@@ -93,7 +97,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   for(const n of nodes)if(n.kind==='preview'&&(n.inputs.length!==1||n.outputs.length!==1||edges.filter(e=>e.to===n.inputs[0].id).length>1))throw Error(uiText("Предпросмотр принимает строго один входной предмет"));
   const registry=new Map(),inputs=new Map(),outputs=new Map();
   for(const n of nodes){n.inputs.forEach(r=>inputs.set(r.id,{node:n,row:r}));n.outputs.forEach(r=>{outputs.set(r.id,{node:n,row:r});registry.set(r.id,new Map());if(!['modify','pass'].includes(r.action)){const v=baseVariant(r,library);registry.get(r.id).set(v.key,v);}});}
-  const candidates=input=>{const variants=new Map();for(const e of edges)if(e.to===input.id)for(const v of registry.get(e.from)?.values()||[])if(accepts(v,input))variants.set(v.key,v);if(!variants.size&&inputs.get(input.id)?.node.calculationMode==='backward'){const v=baseVariant(input,library);variants.set(v.key,v);}return [...variants.values()];};
+  const candidates=input=>{const variants=new Map();for(const e of edges)if(e.to===input.id)for(const v of registry.get(e.from)?.values()||[])if(accepts(v,input))variants.set(v.key,v);if(!variants.size&&inputs.get(input.id)?.node.calculationMode==='backward'){const reference=input.fuelConsumer?(library.items||[]).find(i=>consumption.accepts({fuel:i.fuel},input.fuelConsumer)):null;const v=baseVariant(reference?{item:reference.name}:input,library);if(!input.fuelConsumer||consumption.accepts(v,input.fuelConsumer))variants.set(v.key,v);}return [...variants.values()];};
   let grew=true;
   while(grew){grew=false;for(const n of nodes)for(const row of n.outputs)if(['modify','pass'].includes(row.action)){
    const source=n.inputs[row.sourceInput];if(!source)continue;
@@ -111,12 +115,12 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
      expanded.push(clone);if(!nodeClones.has(n.id))nodeClones.set(n.id,[]);nodeClones.get(n.id).push(id);
     }continue;
    }
-   const selected=[...new Set(n.outputs.filter(r=>['modify','pass'].includes(r.action)).map(r=>r.sourceInput))];let combinations=[new Map()];
+   const selected=[...new Set([...n.outputs.filter(r=>['modify','pass'].includes(r.action)).map(r=>r.sourceInput),...n.inputs.flatMap((r,i)=>r.fuelConsumer?[i]:[])])];let combinations=[new Map()];
    for(const index of selected){const choices=candidates(n.inputs[index]);combinations=combinations.flatMap(c=>choices.map(v=>new Map([...c,[index,v]])));if(combinations.length>64)throw Error(uiText("Слишком много комбинаций вариантов: уточните теги или данные входов"));}
    if(!combinations.length)combinations=[null];
    combinations.forEach((combination,j)=>{
-    const id=`@${n.id}:${j}`,clone={...n,id,activityGroup:n.id,...(n.calculationMode==='backward'?{planningFactor:backwardFactor(n)}:{}),efficiency:combination&&!n.disabled?(n.efficiency??100):0,inputs:[],outputs:[]};
-    n.inputs.forEach((r,i)=>{const row={...r,id:id+':i:'+i};if(combination?.has(i))row.acceptVariantKey=combination.get(i).key;clone.inputs.push(row);register(r.id,row.id);});
+    const id=`@${n.id}:${j}`,clone={...n,id,operationEfficiency:n.efficiency??100,activityGroup:n.id,...(n.calculationMode==='backward'?{planningFactor:backwardFactor(n)}:{}),efficiency:combination&&!n.disabled?(n.efficiency??100):0,inputs:[],outputs:[]};
+    n.inputs.forEach((r,i)=>{const row={...r,id:id+':i:'+i};if(combination?.has(i)){row.acceptVariantKey=combination.get(i).key;if(r.fuelConsumer){row.operationRate=r.fuelConsumer.power/combination.get(i).fuel.energy;row.item=combination.get(i).base;}}clone.inputs.push(row);register(r.id,row.id);});
     n.outputs.forEach((r,i)=>{const v=['modify','pass'].includes(r.action)?(combination?.has(r.sourceInput)?attempt(combination.get(r.sourceInput),r,n):null):baseVariant(r,library);if(!v){clone.efficiency=0;return;}const row={...r,id:id+':o:'+i,item:v.base,variant:v};clone.outputs.push(row);register(r.id,row.id);});
     if(['preview','portal','sink','script'].includes(n.kind)){clone.seconds=1;clone.machines=1;clone.efficiency=combination&&!n.disabled?100:0;for(const row of [...clone.inputs,...clone.outputs])row.amount=n.kind==='sink'&&n.sinkMode==='limited'?n.limit:previewCapacity;}
     if(n.kind==='source'&&n.sourceMode==='demand'){clone.seconds=1;for(const row of clone.outputs)row.amount=previewCapacity;}expanded.push(clone);if(!nodeClones.has(n.id))nodeClones.set(n.id,[]);nodeClones.get(n.id).push(id);
@@ -131,6 +135,13 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   for(const edge of edges)for(const from of portClones.get(edge.from)||[]){const target=inputs.get(edge.to)?.row;if(target&&accepts(eOutputs.get(from)?.variant,target))availabilityLinks.push({id:'availability:'+availabilityLinks.length,from,to:edge.to});}
   const priorityRouting=nodes.some(n=>routing(n)||n.calculationMode==='backward'||n.kind==='source'&&n.sourceMode==='demand');
   const availability=model.calculate(availabilityNodes,availabilityLinks);
+  // Fuel alternatives share one energy demand. This avoids reserving the same
+  // machine's full power once per candidate fuel and keeps unrelated ingredient
+  // bottlenecks from appearing as a fuel shortage.
+  const energySupplies=expanded.map((n,i)=>({id:'energy-supply:'+i,seconds:1,machines:1,efficiency:100,inputs:[],outputs:n.outputs.filter(r=>r.variant?.fuel).map(r=>({id:r.id,item:'@energy',amount:(result.outputs[r.id]?.actualRate||0)*r.variant.fuel.energy}))}));
+  const energyDemands=nodes.map((n,i)=>({id:'energy-demand:'+i,seconds:1,machines:1,efficiency:100,inputs:n.inputs.flatMap(r=>{const energy=r.fuelConsumer?1:baseVariant(r,library).fuel?.energy;const amount=r.fuelConsumer?(n.disabled||!(n.efficiency??100)||!(n.baseEfficiency??100)?0:r.fuelConsumer.power*n.machines*(n.calculationMode==='backward'?backwardFactor(n):1)):model.rate(n,r)*(energy||0);return amount>0?[{id:r.id,item:'@energy',amount}]:[];}),outputs:[]}));
+  const energyInputIds=new Set(energyDemands.flatMap(n=>n.inputs.map(r=>r.id))),energyLinks=availabilityLinks.filter(e=>energyInputIds.has(e.to)&&eOutputs.get(e.from)?.variant?.fuel);
+  const energyAvailability=model.calculate([...energySupplies,...energyDemands],energyLinks);
   actual.errors=errors;actual.variantFlows=Object.create(null);for(const e of edges){actual.flows[e.id]=0;actual.variantFlows[e.id]=[];}
   for(const e of links){const rate=result.flows[e.id]||0;actual.flows[e.original]+=rate;if(rate>1e-9)actual.variantFlows[e.original].push({variant:eOutputs.get(e.from).variant,rate});}
   for(const n of nodes){
@@ -145,6 +156,16 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
      entry.received=clones.reduce((s,e)=>s+e.received,0);entry.available=Math.min(entry.rate,Math.max(entry.received,priorityRouting?entry.received:(availability.inputs[row.id]?.received||0)));entry.shortage=Math.max(0,entry.rate-entry.available);
      for(const link of links)if((portClones.get(row.id)||[]).includes(link.to)){const amount=result.flows[link.id]||0,v=eOutputs.get(link.from).variant;if(!variantMap.has(v.key))variantMap.set(v.key,{variant:v,rate:0});variantMap.get(v.key).rate+=amount;}
     }
+    if(row.fuelConsumer&&type==='inputs'){
+     const utilization=actual.utilization[n.id],referenceRate=entry.rate;
+     if(utilization>1e-9)entry.rate=entry.actualRate/utilization;
+     entry.energyRequired=n.disabled?0:row.fuelConsumer.power*n.machines*(n.calculationMode==='backward'?backwardFactor(n):1);
+     entry.energyReceived=[...variantMap.values()].reduce((sum,v)=>sum+v.rate*(v.variant.fuel?.energy||0),0);
+     const energyAvailable=Math.max(entry.energyReceived,energyAvailability.inputs[row.id]?.received||0);
+     const energyRatio=entry.energyRequired>0?Math.min(1,energyAvailable/entry.energyRequired):1;
+     entry.available=entry.rate*energyRatio;entry.shortage=Math.max(0,entry.rate-entry.available);
+     if(!entry.rate&&referenceRate)entry.rate=referenceRate;
+    }
     entry.variants=[...variantMap.values()];if(n.kind==='source'&&n.sourceMode==='demand'&&type==='outputs'){entry.actualRate=entry.sent;entry.rate=entry.sent;for(const v of entry.variants)v.rate=v.sent;}if(routing(n)||n.kind==='preview'||n.kind==='portal'){entry.rate=entry.actualRate;entry.shortage=0;entry.passThrough=true;}actual[type][row.id]=entry;
     if(n.kind==='sink'||n.kind==='script'){entry.rate=entry.actualRate;entry.shortage=0;}
    }
@@ -152,10 +173,13 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
    for(const r of n.inputs){const e=actual.inputs[r.id];e.physicalShortage=e.shortage;if(met&&n.calculationMode!=='backward')e.shortage=0;}
    for(const r of n.outputs)actual.outputs[r.id].shortage=n.disabled?0:Math.max(0,(r.requirement??0)-actual.outputs[r.id].actualRate);
    actual.resourcesByNode[n.id]=(n.resources||[]).map(r=>{const basis=resourceBasis(n,r),row=n[basis.side]?.[basis.index];return {name:r.name,rate:r.amount*(row?actual[basis.side][row.id]?.actualRate||0:0)};});
+   const working=n.disabled||!(n.efficiency??100)||!(n.baseEfficiency??100)?0:(actual.utilization[n.id]||0)*n.machines;
+   for(const c of n.consumers||[])if(c.kind==='resource')actual.resourcesByNode[n.id].push({name:c.name,rate:-c.rate*working,...(c.unit?{unit:c.unit}:{})});
+   if(n.kind==='passive')for(const r of n.passiveResources||[])actual.resourcesByNode[n.id].push({...r,rate:n.disabled?0:r.rate});
   }
   actual.totals=model.totalsForNodes(actual,new Set(nodes.map(n=>n.id)));actual.globalTotals=resourceTotals(actual,new Set(nodes.map(n=>n.id)));return actual;
  }
- function resourceTotals(calculation,ids){const totals=new Map();for(const id of ids)for(const r of calculation.resourcesByNode?.[id]||[]){const k=key(r.name);if(!totals.has(k))totals.set(k,{name:r.name,income:0,expense:0,net:0});const t=totals.get(k);t.net+=r.rate;if(r.rate>=0)t.income+=r.rate;else t.expense-=r.rate;}return [...totals.values()];}
+ function resourceTotals(calculation,ids){const totals=new Map();for(const id of ids)for(const r of calculation.resourcesByNode?.[id]||[]){const k=key(r.name);if(!totals.has(k))totals.set(k,{name:r.name,income:0,expense:0,net:0});const t=totals.get(k);if(r.unit)t.unit=r.unit;t.net+=r.rate;if(r.rate>=0)t.income+=r.rate;else t.expense-=r.rate;}return [...totals.values()];}
  function resourceBasis(n,r={}){return {side:r.side??(n.outputs.length?'outputs':'inputs'),index:r.index??0};}
  const api={backwardFactor,tags,data,change,normalizeRow,validateNode,baseVariant,transform,accepts,label,calculate,resourceTotals,resourceBasis};
  if(typeof module!=='undefined')module.exports=api;else root.FactorySemantics=api;

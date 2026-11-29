@@ -1,6 +1,6 @@
 // Rates are stored in items/second. Connections share finite supply and demand.
 (function(root) {
-  const rate = (node, row) => (node.disabled?0:row.amount) * (row.chance??100) / 100 * node.machines * (node.efficiency ?? 100) / 100 * (node.baseEfficiency ?? 100) / 100 / node.seconds;
+  const rate = (node, row) => row.operationRate!==undefined ? (node.disabled||!(node.efficiency??100)||!(node.baseEfficiency??100)?0:row.operationRate*node.machines*(node.efficiency??100)/(node.operationEfficiency??node.efficiency??100)) : (node.disabled?0:row.amount) * (row.chance??100) / 100 * node.machines * (node.efficiency ?? 100) / 100 * (node.baseEfficiency ?? 100) / 100 / node.seconds;
   function calculate(nodes, edges, includeCuts=false) {
     const inputs = Object.create(null), outputs = Object.create(null), flows = Object.create(null), totals = Object.create(null);
     for (const n of nodes) {
@@ -196,6 +196,7 @@
   const snap=(value,step=24)=>Math.round(value/step)*step;
   const snapCenter=(value,step=24)=>snap(value-step/2,step)+step/2;
   function nodeLayout(node,step=24){
+    if(node.kind==='passive')return {width:10*step,height:(3+Math.max(1,node.passiveResources?.length||0))*step,rows:0,firstPortY:0,rowHeight:0};
     if(node.kind==='note')return {width:(node.widthCells||12)*step,height:Math.max(1,node.heightCells||1,String(node.text||'').split('\n').length)*step,rows:0,firstPortY:0,rowHeight:0};
     if(node.kind==='counter')return {width:7*step,height:3*step,rows:1,firstPortY:1.5*step,rowHeight:0};
     if(['splitter','collector'].includes(node.kind)){const rows=node.inputs.length+node.outputs.length;return {width:10*step,height:(3+rows)*step,rows,firstPortY:2.5*step,rowHeight:step};}

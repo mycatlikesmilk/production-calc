@@ -586,3 +586,33 @@ button.row-reorder-handle:active{transform:translateX(-50%);cursor:grabbing;box-
 
 #error-notifications{inset:auto 10px 14px auto;width:min(400px,calc(100vw - 20px));padding:10px;overflow-y:auto;overflow-x:hidden}
 .error-notice{flex-shrink:0}.error-notice-content p{max-height:180px;overflow:auto}
+.consumer-edit-row{margin:16px 0;padding:16px;border-radius:8px;background:var(--field);box-shadow:var(--neo-inset)}
+.consumer-row-heading{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:12px;align-items:center;margin-bottom:12px}
+.consumer-rate-fields{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px;align-items:center}
+.consumer-rate-fields input,.consumer-rate-fields select{min-width:0;width:100%;box-sizing:border-box}
+.fuel-fields{border:0;border-top:1px solid var(--border);padding:16px 0;margin-top:16px}
+.fuel-fields legend{padding:0 8px 0 0;font-weight:600}
+.machine-subtype-row{grid-template-columns:32px minmax(80px,1fr) 80px 82px 26px}
+.machine-subtype-row [data-subtype-consumers]{font-size:10px}
+#consumers-dialog,#passive-dialog{width:min(560px,calc(100vw - 32px));max-width:560px;max-height:85vh;overflow:auto}
+.consumer-rate-fields input,.consumer-rate-fields select,.consumer-row-heading select,.passive-resource-row input,.passive-resource-row select{padding:9px;color:var(--text);background:var(--field);border:1px solid var(--neo-edge);border-radius:6px;box-shadow:var(--neo-inset);font:inherit;font-size:12px;min-height:34px}
+#consumer-add,#passive-add,#machine-type-consumers{margin-top:12px;background:var(--panel);border-radius:6px;box-shadow:var(--neo-small)}
+#consumer-add:active,#passive-add:active,#machine-type-consumers:active{box-shadow:var(--neo-inset)}
+.machine-node .operation-ingredient{position:relative}
+.machine-node .operation-ingredient::before{content:"";position:absolute;left:16px;right:16px;top:0;border-top:1px dashed var(--border)}
+.machine-node .operation-ingredient .ingredient-fields{display:flex;flex-direction:column;align-items:stretch;gap:5px}
+.operation-caption,.operation-norm,.operation-ingredient small{font-size:10px;line-height:14px;color:var(--muted)}
+.operation-ingredient .ingredient-title{min-height:24px;display:flex;gap:6px;align-items:center}
+.operation-ingredient [data-operation-name]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.operation-ingredient output{font-size:11px}
+.passive-node .node-head{height:48px;padding:8px 12px;gap:8px}
+.passive-node .node-title-area{min-width:0}
+.passive-node .node-name{font-size:12px;width:100%;min-width:0}
+.passive-node .node-head button{width:20px;height:20px;padding:0}
+.passive-edit{display:block;width:calc(100% - 24px);margin:0 12px;padding:8px 0;border:0;background:transparent;box-shadow:none;text-align:left}
+.passive-edit>span{display:flex;justify-content:space-between;gap:8px;height:24px;align-items:center;font-size:11px}
+.passive-edit>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.passive-edit strong{font-weight:500;white-space:nowrap}
+.passive-resource-row{display:grid;grid-template-columns:minmax(80px,1fr) minmax(65px,.7fr) 85px 28px;gap:8px;margin:14px 0}
+.passive-resource-row input{min-width:0;width:100%;box-sizing:border-box}
+@media(max-width:540px){.machine-subtype-row{grid-template-columns:32px minmax(80px,1fr) 72px 26px}.machine-subtype-row [data-subtype-consumers]{grid-column:2/4;grid-row:2}.passive-resource-row{gap:5px;grid-template-columns:minmax(65px,1fr) 65px 75px 24px}}
