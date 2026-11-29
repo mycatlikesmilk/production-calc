@@ -616,3 +616,84 @@ button.row-reorder-handle:active{transform:translateX(-50%);cursor:grabbing;box-
 .passive-resource-row{display:grid;grid-template-columns:minmax(80px,1fr) minmax(65px,.7fr) 85px 28px;gap:8px;margin:14px 0}
 .passive-resource-row input{min-width:0;width:100%;box-sizing:border-box}
 @media(max-width:540px){.machine-subtype-row{grid-template-columns:32px minmax(80px,1fr) 72px 26px}.machine-subtype-row [data-subtype-consumers]{grid-column:2/4;grid-row:2}.passive-resource-row{gap:5px;grid-template-columns:minmax(65px,1fr) 65px 75px 24px}}
+
+/* Per-port transport and one-shot machine sizing. */
+.library-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}.library-tabs::before{width:calc((100% - 8px)/5)}
+.machine-node .machines-caption{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.machine-node .machines-caption button{display:inline-flex;align-items:center;justify-content:center;width:16px;min-width:16px;height:14px;min-height:14px;padding:0;border-radius:3px;background:var(--panel);box-shadow:var(--neo-small)}
+.machine-node .machines-caption button .ui-icon{width:12px;height:12px}.machine-node .machines-caption button:active{box-shadow:var(--neo-inset)}
+.port-transport{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;min-width:22px;max-width:100%;padding:0 2px;min-height:14px;color:var(--muted);font-size:9px;line-height:12px;white-space:nowrap;border-radius:3px;box-shadow:none;background:transparent}
+.port-transport .ui-icon,.port-transport .custom-icon{width:12px;height:12px;flex:0 0 12px}.port-transport:hover{color:var(--text);background:var(--panel-hover)}
+.ingredient-balance:has(.port-transport)>span:last-of-type{display:none}.ingredient-balance .port-transport{margin-left:auto}
+.compact-ingredient{position:relative}.compact-transport{position:absolute!important;right:8px;bottom:5px;z-index:2!important}.compact-ingredient:has(.compact-transport)>output{padding-right:48px;overflow:hidden;text-overflow:ellipsis}
+#transport-profile-dialog,#port-transport-dialog{width:min(500px,calc(100vw - 32px));max-width:500px;max-height:85vh;overflow:auto}
+#library-transport-new{margin:10px 0;padding:9px 12px;border-radius:6px;box-shadow:var(--neo-small)}
+#library-transport-new:active{box-shadow:var(--neo-inset)}
+.service-transport{position:absolute;top:100%;left:8px;right:8px;display:flex;justify-content:center;gap:8px;padding-top:2px}.service-transport .port-transport{padding:2px 6px;background:var(--panel);box-shadow:var(--neo-small)}
+input[data-numeric-expression]{font-variant-numeric:tabular-nums}
+
+/* Shared formula variables and transport variants. */
+.library-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}.library-tabs::before{width:calc((100% - 8px)/6)}.library-tabs button{font-size:10px}
+#variable-dialog{width:min(480px,calc(100vw - 32px));max-width:480px}.variable-card{display:flex;flex-direction:column;gap:9px}.variable-card code{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.variable-preview{display:block;margin-top:12px;font-size:12px;overflow-wrap:anywhere;color:var(--muted)}.variable-preview[data-error="true"]{color:var(--indicator-red)}
+#library-variable-new{padding:9px 12px;border-radius:6px;box-shadow:var(--neo-small)}#library-variable-new:active{box-shadow:var(--neo-inset)}
+input[data-has-formula]{background-image:linear-gradient(90deg,color-mix(in srgb,var(--wire) 18%,transparent),transparent);font-style:italic}input[data-formula-error]{outline:1px solid var(--indicator-red);outline-offset:-1px}
+.transport-subtype-row{display:grid;grid-template-columns:32px minmax(90px,1fr) minmax(100px,1fr) 26px;gap:10px;align-items:end;margin-top:16px}.transport-subtype-row label{font-size:10px;color:var(--muted);min-width:0}.transport-subtype-row input{width:100%;min-width:0;margin-top:6px;padding:9px;border:1px solid var(--neo-edge);border-radius:6px;color:var(--text);background:var(--field);box-shadow:var(--neo-inset);font:inherit;font-size:12px}.transport-subtype-row button{height:34px;padding:4px;box-shadow:var(--neo-small);border-radius:6px}.transport-subtype-row .custom-icon{width:22px;height:22px}.transport-variant-summary{display:flex;align-items:center;gap:6px;padding:5px 0}.transport-variant-summary .custom-icon{width:16px;height:16px}
+
+/* Leave room for all six tabs and for shadows inside scrolling library lists. */
+@media(min-width:601px){#right-panels{width:500px}}
+.library-tabs button{font-size:11px;padding-inline:4px}
+.library-list,#library-sources-list{
+ margin-inline:-10px;padding:12px 10px 18px;min-height:0;
+ overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+ mask-image:linear-gradient(to bottom,transparent,#000 10px,#000 calc(100% - 10px),transparent)
+}
+.library-list>.recipe-card:last-child,.library-list>.library-item:last-child,
+#library-sources-list>.library-source-card:last-child{margin-bottom:0}
+#right-panels .library-panel>#library-sources{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#library-sources>#library-create,#library-sources>.library-source-help{flex-shrink:0}
+#library-sources-list{flex:1 1 auto}
+@media(max-width:480px){.library-tabs button{font-size:10px;padding-inline:1px}}
+
+/* Native scrolling and checkbox behavior, with theme-aware surfaces. */
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 55%,var(--panel)) transparent}
+@supports selector(::-webkit-scrollbar){
+ *{scrollbar-width:auto;scrollbar-color:auto}
+ ::-webkit-scrollbar{width:10px;height:10px}
+ ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+ ::-webkit-scrollbar-thumb{
+  border:3px solid transparent;border-radius:8px;background-clip:padding-box;
+  background-color:color-mix(in srgb,var(--muted) 55%,var(--panel))
+ }
+ ::-webkit-scrollbar-thumb:hover{background-color:var(--muted)}
+ ::-webkit-scrollbar-thumb:active{background-color:var(--text)}
+ ::-webkit-scrollbar-button{display:none;width:0;height:0}
+ ::-webkit-resizer{background:var(--field);border:2px solid var(--border);border-top:0;border-left:0}
+}
+:root input[type="checkbox"]{
+ appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;
+ width:16px;height:16px;min-width:16px;max-width:16px;min-height:16px;
+ flex:0 0 16px;box-sizing:border-box;padding:0;margin:0;vertical-align:middle;
+ border:1px solid var(--neo-edge);border-radius:4px;
+ background:var(--field);color:var(--panel);box-shadow:var(--neo-inset);cursor:pointer;
+ transition:background-color .14s,border-color .14s,box-shadow .14s,transform .1s
+}
+:root input[type="checkbox"]::after{
+ content:"";width:10px;height:10px;background:currentColor;
+ clip-path:polygon(6% 44%,22% 28%,42% 49%,79% 10%,96% 26%,43% 85%);
+ transform:scale(0);transition:transform .12s ease-out
+}
+:root input[type="checkbox"]:checked,:root input[type="checkbox"]:indeterminate{
+ background:var(--accent);border-color:var(--accent);box-shadow:inset 1px 1px 2px color-mix(in srgb,var(--text) 18%,transparent)
+}
+:root input[type="checkbox"]:checked::after,:root input[type="checkbox"]:indeterminate::after{transform:scale(1)}
+:root input[type="checkbox"]:indeterminate::after{clip-path:polygon(10% 40%,90% 40%,90% 60%,10% 60%)}
+:root input[type="checkbox"]:hover:not(:disabled){border-color:var(--muted)}
+:root input[type="checkbox"]:active:not(:disabled){transform:scale(.92)}
+:root input[type="checkbox"]:focus-visible{outline:2px solid var(--wire);outline-offset:3px}
+:root input[type="checkbox"]:disabled{opacity:.45;cursor:default}
+@media(prefers-reduced-motion:reduce){:root input[type="checkbox"],:root input[type="checkbox"]::after{transition:none}}
+@media(forced-colors:active){
+ *{scrollbar-color:auto}
+ :root input[type="checkbox"]{appearance:auto;-webkit-appearance:checkbox;background:Canvas;box-shadow:none;color:CanvasText}
+ :root input[type="checkbox"]::after{display:none}
+}

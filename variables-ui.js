@@ -1,0 +1,24 @@
+let variableEditId=null,formulaRuntimeErrors=[];
+function variableResolver(){return FactoryFormulas.resolver(availableLibrary().variables||[]);}
+function applyProjectFormulas(root){formulaRuntimeErrors=FactoryFormulas.apply(root,variableResolver());libraryCatalogCache=[null,null];}
+function formulaErrorIn(value){if(!formulaRuntimeErrors.length)return null;const errors=new Map(formulaRuntimeErrors.map(e=>[e.owner,e.message])),seen=new WeakSet();function visit(v){if(!v||typeof v!=='object'||seen.has(v))return null;seen.add(v);if(errors.has(v))return errors.get(v);for(const [k,item] of Object.entries(v))if(k!=='formulas'){const error=visit(item);if(error)return error;}return null;}return visit(value);}
+function mergeFormulaCalculationErrors(root){
+ for(const n of FactoryContainers.allNodes(root.nodes)){
+  if(n.kind==='container'||n.kind==='note')continue;const type=libraryType(n.typeId),rawType=librarySets().flatMap(s=>s.data.nodeTypes).find(t=>t.id===(type?.sourceTypeId||type?.id)),variant=FactoryLibrary.subtype(rawType,n.subtypeId,n.subtypeName),base=variant||rawType;
+  const baseError=formulaRuntimeErrors.find(e=>e.owner===base&&(e.key==='baseEfficiency'||e.key==='formulas'))?.message,consumerError=formulaErrorIn(variant?.consumers??rawType?.consumers),error=formulaErrorIn(n)||baseError||consumerError;if(error)calculation.errors[n.id]=uiText('Ошибка формулы')+': '+error;
+ }
+ for(const c of FactoryContainers.allNodes(root.nodes).filter(n=>n.kind==='container').reverse()){const error=FactoryContainers.allNodes(c.content.nodes).map(n=>calculation.errors[n.id]).find(Boolean);if(error)calculation.errors[c.id]=uiText('Внутри контейнера: ')+error;}
+}
+function previewVariable(candidate){const variables=(availableLibrary().variables||[]).filter(v=>v.id!==variableEditId);variables.push(candidate);return FactoryFormulas.resolver(variables)(candidate.name);}
+function updateVariablePreview(){const candidate={id:variableEditId||'draft-variable',name:$('#variable-name').value.trim().replace(/^\$/,''),expression:$('#variable-expression').value.trim()},out=$('#variable-preview');try{if(!FactoryFormulas.validName(candidate.name))throw Error(uiText('Некорректное имя переменной'));out.textContent='= '+number(previewVariable(candidate));out.dataset.error='false';}catch(err){out.textContent=err.message;out.dataset.error='true';}}
+function openVariable(id=null){const variable=state.library.variables?.find(v=>v.id===id);if(id&&!variable)return;variableEditId=id;$('#variable-name').value=variable?.name||'';$('#variable-expression').value=variable?.expression||'';updateVariablePreview();$('#variable-dialog').showModal();$('#variable-name').focus();}
+function renderVariableLibrary(query){
+ $('#library-description').textContent=uiText('Переменные используются в формулах через $имя. Значение переменной тоже может быть формулой.');
+ $('#library-list').innerHTML=(state.library.variables||[]).filter(v=>(v.name+' '+v.expression).toLowerCase().includes(query)).map(v=>{let result,error=false;try{result=number(FactoryFormulas.resolver([...(availableLibrary().variables||[]),v])(v.name));}catch(err){result=err.message;error=true;}return '<article class="recipe-card variable-card"><strong>$'+esc(v.name)+'</strong><code>'+esc(v.expression)+'</code><output class="variable-preview" data-error="'+error+'">'+(error?'':'= ')+esc(result)+'</output><div><button data-edit-variable="'+esc(v.id)+'">'+uiText('Изменить')+'</button><button data-delete-variable="'+esc(v.id)+'">'+uiText('Удалить')+'</button></div></article>';}).join('')||'<p class="library-empty">'+uiText('Переменных пока нет')+'</p>';
+}
+document.querySelector('#library-variable-new').onclick=()=>openVariable();
+document.querySelector('#variable-close').onclick=()=>$('#variable-dialog').close();
+document.querySelector('#variable-name').oninput=updateVariablePreview;
+document.querySelector('#variable-expression').oninput=updateVariablePreview;
+document.querySelector('#variable-form').onsubmit=e=>{e.preventDefault();try{const candidate={id:variableEditId||uid(),name:$('#variable-name').value.trim().replace(/^\$/,''),expression:$('#variable-expression').value.trim()};state.library.variables=FactoryFormulas.variables([...(state.library.variables||[]).filter(v=>v.id!==variableEditId),candidate]);$('#variable-dialog').close();render();renderLibrary();save();try{previewVariable(candidate);}catch(err){notifyError(err.message);}}catch(err){notifyError(err.message);}};
+document.querySelector('#library-list').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-variable]');if(edit)return openVariable(edit.dataset.editVariable);const remove=e.target.closest('[data-delete-variable]');if(remove){state.library.variables=(state.library.variables||[]).filter(v=>v.id!==remove.dataset.deleteVariable);render();renderLibrary();save();}});

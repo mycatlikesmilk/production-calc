@@ -42,7 +42,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
    const group=groups[side].get(k);group.amount+=amount;group.members.push(r.id);group.unbounded=group.unbounded&&(n.kind==='sink'||!!r.unbounded);if(side==='outputs')group.action='pass';
   }
   for(const side of ['inputs','outputs']){
-   const old=node[side]||[],used=new Set();node[side]=[...groups[side].values()].filter(r=>r.amount>1e-7).map((r,i)=>{const prior=old.find(o=>!used.has(o.id)&&key(o.item)===key(r.item)&&o.members?.some(id=>r.members.includes(id)))||old.find(o=>!used.has(o.id)&&o.members?.some(id=>r.members.includes(id)));let id=prior?.id||node.id+':'+side+':'+encodeURIComponent(key(r.item))+':'+i;if(!prior)while(used.has(id)||old.some(r=>r.id===id))id+='-';used.add(id);return {...r,id};});
+   const old=node[side]||[],used=new Set();node[side]=[...groups[side].values()].filter(r=>r.amount>1e-7).map((r,i)=>{const prior=old.find(o=>!used.has(o.id)&&key(o.item)===key(r.item)&&o.members?.some(id=>r.members.includes(id)))||old.find(o=>!used.has(o.id)&&o.members?.some(id=>r.members.includes(id)));let id=prior?.id||node.id+':'+side+':'+encodeURIComponent(key(r.item))+':'+i;if(!prior)while(used.has(id)||old.some(r=>r.id===id))id+='-';used.add(id);return {...r,id,...(prior?.transport?{transport:prior.transport}:{})};});
   }
   cache.set(node,signature);
  }
