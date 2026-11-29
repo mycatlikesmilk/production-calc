@@ -856,5 +856,15 @@
   "Некорректное требование подтипа": "Invalid subtype requirement",
   "Для этого типа необходимо выбрать подтип": "This type requires a subtype",
   "Базовый вариант недоступен: для размещения выберите подтип": "The base variant is unavailable: choose a subtype to place this node",
-  "При включении базовый вариант недоступен: для размещения потребуется подтип": "When enabled, the base variant is unavailable: a subtype is required"
+  "При включении базовый вариант недоступен: для размещения потребуется подтип": "When enabled, the base variant is unavailable: a subtype is required",
+  "Неизвестная ошибка": "Unknown error",
+  "Уведомления об ошибках": "Error notifications",
+  "Закрыть уведомление": "Dismiss notification",
+  "Ошибка приложения": "Application error",
+  "Ошибка в узле «": "Error in node “",
+  "Иконки типа и подтипа": "Type and subtype icons",
+  "ПКМ или": "RMB or",
+  "ПКМ при протягивании связи": "RMB while dragging a connection",
+  "Отменить создание связи или перенос её конца": "Cancel creating a connection or moving its endpoint",
+  "Ошибка в узле": "Error in node"
 }

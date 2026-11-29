@@ -568,3 +568,21 @@ button.row-reorder-handle:active{transform:translateX(-50%);cursor:grabbing;box-
  background:linear-gradient(color-mix(in srgb,var(--item-status-color) var(--item-status-opacity),transparent),color-mix(in srgb,var(--item-status-color) var(--item-status-opacity),transparent)),linear-gradient(145deg,color-mix(in srgb,var(--panel) 96%,white),color-mix(in srgb,var(--panel) 96%,black));border:0
 }
 .node .routing-row[data-item-status-color],.node .utility-source-body[data-item-status-color],.node .sink-caption[data-item-status-color]{background:color-mix(in srgb,var(--item-status-color) var(--item-status-opacity),transparent);outline:none;border-radius:4px}
+
+/* Error notices share the raised panel treatment and stay above modal dialogs. */
+#error-notifications{position:fixed;inset:auto 20px 24px auto;box-sizing:border-box;width:min(380px,calc(100vw - 40px));max-height:calc(100dvh - 48px);display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0;outline:0;background:transparent;box-shadow:none;overflow:visible;pointer-events:none;z-index:2000;color:var(--text)}
+#error-notifications::backdrop{background:transparent;backdrop-filter:none;pointer-events:none}
+.error-notice{display:grid;grid-template-columns:20px minmax(0,1fr) 24px;gap:10px;align-items:start;padding:14px;border:1px solid var(--neo-edge);border-left:3px solid var(--indicator-red);border-radius:10px;background:var(--panel);box-shadow:var(--neo-raised);pointer-events:auto;animation:error-notice-in .16s ease-out,error-notice-out .2s ease-in var(--notice-fade-delay,5800ms) forwards}
+.error-notice-icon{color:var(--indicator-red);display:flex;align-items:center;padding-top:1px}.error-notice-icon .ui-icon{width:20px;height:20px}
+.error-notice-content strong{display:block;font-size:13px;line-height:20px}.error-notice-content p{margin:5px 0 0;font-size:12px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap;color:var(--text)}
+.error-notice>button{display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:3px;border:0;border-radius:5px;background:transparent;color:var(--muted)}.error-notice>button .ui-icon{width:16px;height:16px}.error-notice>button:hover{box-shadow:var(--neo-small);background:var(--panel-hover)}.error-notice>button:active{box-shadow:var(--neo-inset)}
+@keyframes error-notice-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes error-notice-out{to{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.error-notice{animation:none}}
+/* Canvas icons are static; both type levels remain visible from left to right. */
+.node .node-icon-display,.node .node-tools .node-icon-display{display:inline-flex;align-items:center;justify-content:flex-start;gap:4px;flex-shrink:0;width:auto;height:20px;padding:0;color:var(--text);background:transparent;border:0;box-shadow:none;cursor:inherit}
+.node-icon-display>span{display:flex;align-items:center;justify-content:center;flex:0 0 16px;width:16px;height:20px}.node-icon-display .custom-icon,.node-icon-display .ui-icon{width:16px;height:16px;font-size:16px}
+.collapsed-node>.node-head>.node-icon-display{width:auto;max-width:40px}
+
+#error-notifications{inset:auto 10px 14px auto;width:min(400px,calc(100vw - 20px));padding:10px;overflow-y:auto;overflow-x:hidden}
+.error-notice{flex-shrink:0}.error-notice-content p{max-height:180px;overflow:auto}

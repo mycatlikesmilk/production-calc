@@ -1,6 +1,7 @@
 (function(root){
  const uiText=message=>root.FactoryI18n?root.FactoryI18n.t(message):message;
  const paths={
+  "alert":"M8 2 15 14H1L8 2Zm0 4v4m0 2h.01",
   "text": "M3 3h10M8 3v10M5 13h6",
   "splitter": "M2 8h5m0 0 4-5h3M7 8h7m-7 0 4 5h3",
   "collector": "M2 3h3l4 5m-7 0h12M2 13h3l4-5",

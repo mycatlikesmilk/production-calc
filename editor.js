@@ -39,7 +39,7 @@ function pasteRegion(){
  $('#ghost').hidden=false;updateBrush();drawWires();updateMode();return true;
 }
 function placeRegion(){
- if(!regionBrush)return false;if(state.nodes.length+regionBrush.nodes.length>500){toast(uiText("Максимум 500 узлов на канвасе"));return true;}
+ if(!regionBrush)return false;if(state.nodes.length+regionBrush.nodes.length>500){notifyError(uiText("Максимум 500 узлов на канвасе"));return true;}
  const fragment=regionBrush,x=brush.x,y=brush.y;
  for(const n of fragment.nodes){n.x+=x;n.y+=y;}for(const e of fragment.edges)for(const p of e.points||[]){p.x+=x;p.y+=y;}
  state.nodes.push(...fragment.nodes);state.edges.push(...fragment.edges);const ids=fragment.nodes.map(n=>n.id);clearBrush();selected=new Set(ids);render();save();return true;
@@ -64,7 +64,7 @@ function renderLinkedRecipes(){
 }
 function openLinkedTypePicker(recipeId=null){if(!pendingLink)return;const link=structuredClone(pendingLink);$('#connection-create-dialog').close();openTypePicker({mode:'linked',recipeId,link});}
 function createLinkedNode(recipeId=null,utilityKind=null,typeId=null,subtypeId=null){
- if(!pendingLink)return false;if(state.nodes.length>=500)return toast(uiText("Максимум 500 узлов"));
+ if(!pendingLink)return false;if(state.nodes.length>=500)return notifyError(uiText("Максимум 500 узлов"));
  const pending=pendingLink,origin=portInfo(pending.port);if(!origin){clearLinkedNodeDialog();return false;}
  const recipe=recipeId?availableLibrary().recipes.find(r=>r.id===recipeId):null;if(recipeId&&!recipe)return false;
  if(utilityKind&&utilityKind!==(pending.side==='outputs'?'source':'sink'))return false;
@@ -122,7 +122,7 @@ function initializeEditor(){
  $('#connection-recipe-search').oninput=renderLinkedRecipes;$('#connection-new-node').onclick=()=>openLinkedTypePicker();
  $('#connection-recipes').addEventListener('click',e=>{const b=e.target.closest('[data-link-recipe]');if(b)openLinkedTypePicker(b.dataset.linkRecipe);});
  $('#add-note').onclick=createNote;$('#note-close').onclick=()=>$('#note-dialog').close();
- $('#note-form').onsubmit=e=>{e.preventDefault();try{const n=state.nodes.find(n=>n.id===noteEditId);if(!n)return;const candidate={...n,text:$('#note-content').value,textColor:$('#note-text-color').value,color:$('#note-background-color').value,align:$('#note-align').value,widthCells:Number($('#note-width').value)};FactorySemantics.validateNode(candidate);Object.assign(n,candidate);render();save();$('#note-dialog').close();}catch(err){toast(err.message);}};
+ $('#note-form').onsubmit=e=>{e.preventDefault();try{const n=state.nodes.find(n=>n.id===noteEditId);if(!n)return;const candidate={...n,text:$('#note-content').value,textColor:$('#note-text-color').value,color:$('#note-background-color').value,align:$('#note-align').value,widthCells:Number($('#note-width').value)};FactorySemantics.validateNode(candidate);Object.assign(n,candidate);render();save();$('#note-dialog').close();}catch(err){notifyError(err.message);}};
  $('#nodes').addEventListener('input',e=>{if(!e.target.dataset.noteText)return;const n=state.nodes.find(n=>n.id===e.target.dataset.noteText);if(!n)return;n.text=e.target.value;resizeNotes();save();});
  $('#nodes').addEventListener('focusout',e=>{if(e.target.dataset.noteText){e.target.readOnly=true;e.target.tabIndex=-1;}});
  $('#nodes').addEventListener('keydown',e=>{if(e.target.dataset.noteText&&e.key==='Escape'){e.preventDefault();e.stopPropagation();e.target.blur();}});
