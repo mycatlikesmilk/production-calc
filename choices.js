@@ -7,9 +7,9 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  function hydrate(){for(const input of document.querySelectorAll('input[list]')){input.dataset.suggestionList=input.getAttribute('list');input.removeAttribute('list');input.setAttribute('autocomplete','off');}}
  function tokenPrefix(field){return field.dataset.multipleTokens!==undefined?(field.value.match(/^[\s\S]*[,;\n]\s*/)?.[0]||''):'';}
  function options(el){
-  if(isSelect(el))return [...el.options].filter(o=>!o.disabled&&!o.hidden&&(!o.parentElement.disabled)).map(o=>({value:o.value,label:o.label||o.textContent}));
+  if(isSelect(el))return [...el.options].filter(o=>!o.disabled&&!o.hidden&&(!o.parentElement.disabled)).map(o=>({value:o.value,label:o.label||o.textContent,icon:o.dataset?.icon}));
   const prefix=tokenPrefix(el),entered=new Set(prefix.split(/[,;\n]/).map(v=>v.trim().toLocaleLowerCase())),list=document.getElementById(el.dataset.suggestionList),query=el.value.slice(prefix.length).trim().toLocaleLowerCase();
-  return [...(list?.options||[])].filter(o=>!o.disabled&&!entered.has(o.value.toLocaleLowerCase())&&(!query||o.value.toLocaleLowerCase().includes(query))).map(o=>({value:o.value,label:o.label||o.value}));
+  return [...(list?.options||[])].filter(o=>!o.disabled&&!entered.has(o.value.toLocaleLowerCase())&&(!query||o.value.toLocaleLowerCase().includes(query))).map(o=>({value:o.value,label:o.label||o.value,icon:o.dataset?.icon}));
  }
  function position(){
   if(!popup||!owner)return;
@@ -29,7 +29,11 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  function open(field){
   if(!field||field.disabled||field.readOnly)return;close();choices=options(field);if(!choices.length)return;
   owner=field;popup=document.createElement('div');popup.className='choice-popup';popup.id='choice-popup-'+(++serial);popup.setAttribute('role','listbox');popup.setAttribute('aria-label',field.getAttribute('aria-label')||uiText("Выбор значения"));
-  for(const [i,option] of choices.entries()){const button=document.createElement('button');button.type='button';button.id=popup.id+'-'+i;button.setAttribute('role','option');button.textContent=option.label;button.title=option.label;button.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();choose(i);});popup.append(button);}
+  for(const [i,option] of choices.entries()){
+   const button=document.createElement('button');button.type='button';button.id=popup.id+'-'+i;button.setAttribute('role','option');let iconHTML='';try{iconHTML=globalThis.FactoryIcons?.html(option.icon)||'';}catch{}
+   if(iconHTML){const icon=document.createElement('span'),label=document.createElement('span');icon.className='choice-icon';icon.setAttribute('aria-hidden','true');icon.innerHTML=iconHTML;label.className='choice-label';label.textContent=option.label;button.append(icon);button.append(label);}else button.textContent=option.label;
+   button.title=option.label;button.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();choose(i);});popup.append(button);
+  }
   (field.closest('dialog[open]')||document.body).append(popup);field.setAttribute('aria-expanded','true');field.setAttribute('aria-controls',popup.id);field.setAttribute('aria-haspopup','listbox');if(!isSelect(field)){field.setAttribute('role','combobox');field.setAttribute('aria-autocomplete','list');}position();highlight(isSelect(field)?choices.findIndex(o=>o.value===field.value):-1);
  }
  document.addEventListener('pointerdown',e=>{const field=e.target.closest('select');if(field&&!field.disabled){e.preventDefault();e.stopPropagation();if(owner===field)close();else{field.focus({preventScroll:true});open(field);}return;}if(popup&&!popup.contains(e.target)&&e.target!==owner)close();if(e.target.matches('input[data-suggestion-list]')&&document.activeElement===e.target&&owner!==e.target)open(e.target);},true);

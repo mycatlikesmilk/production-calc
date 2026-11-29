@@ -62,12 +62,13 @@ function renderLinkedRecipes(){
  if(pendingLink){const source=pendingLink.side==='outputs',name=source?uiText("Источник"):uiText("Поглотитель");utility.textContent=name;utility.title=uiText("Создать ")+name.toLowerCase();if(typeof FactoryUIIcons!=='undefined'){utility.classList.add('icon-label-button');utility.innerHTML=FactoryUIIcons.html(source?'source':'sink')+'<span>'+name+'</span>';}}
  $('#connection-recipes').innerHTML=matchingLinkedRecipes().map(r=>`<button type="button" class="linked-recipe" data-link-recipe="${esc(r.id)}">${iconHTML(r.icon)}<span><strong>${esc(r.name)}</strong><small>${esc(availableLibrary().nodeTypes.find(t=>t.id===r.typeId)?.name||'')}</small></span></button>`).join('')||uiText("<p class=\"library-empty\">Подходящих рецептов нет. Можно создать новый узел.</p>");
 }
-function createLinkedNode(recipeId=null,utilityKind=null){
+function openLinkedTypePicker(recipeId=null){if(!pendingLink)return;const link=structuredClone(pendingLink);$('#connection-create-dialog').close();openTypePicker({mode:'linked',recipeId,link});}
+function createLinkedNode(recipeId=null,utilityKind=null,typeId=null,subtypeId=null){
  if(!pendingLink)return false;if(state.nodes.length>=500)return toast(uiText("Максимум 500 узлов"));
  const pending=pendingLink,origin=portInfo(pending.port);if(!origin){clearLinkedNodeDialog();return false;}
  const recipe=recipeId?availableLibrary().recipes.find(r=>r.id===recipeId):null;if(recipeId&&!recipe)return false;
  if(utilityKind&&utilityKind!==(pending.side==='outputs'?'source':'sink'))return false;
- const n=recipe?FactoryLibrary.instantiate(recipe,uid,availableLibrary()):{id:uid(),typeId:null,name:'New node',seconds:1,machines:1,efficiency:100,x:0,y:0,inputs:[],outputs:[]};
+ const n=recipe?FactoryLibrary.instantiate(recipe,uid,availableLibrary(),typeId||undefined,subtypeId):typeId?machineFromType(libraryType(typeId),subtypeId):{id:uid(),typeId:null,name:'New node',seconds:1,machines:1,efficiency:100,x:0,y:0,inputs:[],outputs:[]};
  if(!recipe)n[pending.side].push(item(pending.name,origin.row.amount));
  if(utilityKind){n.kind=utilityKind;n.name=utilityKind==='source'?uiText("Источник"):uiText("Поглотитель");if(utilityKind==='source')n.seconds=origin.node.seconds;FactorySemantics.validateNode(n);}
  if(!n.kind)n.collapsed=false;
@@ -118,8 +119,8 @@ function resetEditorSession(){selectionClipboard=null;clearLinkedNodeDialog();st
 function initializeEditor(){
  $('#connection-create-close').onclick=clearLinkedNodeDialog;$('#connection-create-dialog').addEventListener('close',()=>{pendingLink=null;});
  $('#connection-utility-node').onclick=()=>pendingLink&&createLinkedNode(null,pendingLink.side==='outputs'?'source':'sink');
- $('#connection-recipe-search').oninput=renderLinkedRecipes;$('#connection-new-node').onclick=()=>createLinkedNode();
- $('#connection-recipes').addEventListener('click',e=>{const b=e.target.closest('[data-link-recipe]');if(b)createLinkedNode(b.dataset.linkRecipe);});
+ $('#connection-recipe-search').oninput=renderLinkedRecipes;$('#connection-new-node').onclick=()=>openLinkedTypePicker();
+ $('#connection-recipes').addEventListener('click',e=>{const b=e.target.closest('[data-link-recipe]');if(b)openLinkedTypePicker(b.dataset.linkRecipe);});
  $('#add-note').onclick=createNote;$('#note-close').onclick=()=>$('#note-dialog').close();
  $('#note-form').onsubmit=e=>{e.preventDefault();try{const n=state.nodes.find(n=>n.id===noteEditId);if(!n)return;const candidate={...n,text:$('#note-content').value,textColor:$('#note-text-color').value,color:$('#note-background-color').value,align:$('#note-align').value,widthCells:Number($('#note-width').value)};FactorySemantics.validateNode(candidate);Object.assign(n,candidate);render();save();$('#note-dialog').close();}catch(err){toast(err.message);}};
  $('#nodes').addEventListener('input',e=>{if(!e.target.dataset.noteText)return;const n=state.nodes.find(n=>n.id===e.target.dataset.noteText);if(!n)return;n.text=e.target.value;resizeNotes();save();});
