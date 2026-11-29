@@ -36,13 +36,13 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   }
   (field.closest('dialog[open]')||document.body).append(popup);field.setAttribute('aria-expanded','true');field.setAttribute('aria-controls',popup.id);field.setAttribute('aria-haspopup','listbox');if(!isSelect(field)){field.setAttribute('role','combobox');field.setAttribute('aria-autocomplete','list');}position();highlight(isSelect(field)?choices.findIndex(o=>o.value===field.value):-1);
  }
- document.addEventListener('pointerdown',e=>{const field=e.target.closest('select');if(field&&!field.disabled){e.preventDefault();e.stopPropagation();if(owner===field)close();else{field.focus({preventScroll:true});open(field);}return;}if(popup&&!popup.contains(e.target)&&e.target!==owner)close();if(e.target.matches('input[data-suggestion-list]')&&document.activeElement===e.target&&owner!==e.target)open(e.target);},true);
+ document.addEventListener('pointerdown',e=>{const field=e.target.closest('select');if(field&&!field.disabled){e.preventDefault();e.stopPropagation();if(owner===field)close();else{field.focus({preventScroll:true});open(field);}return;}if(popup&&!popup.contains(e.target)&&e.target!==owner)close();if(e.target.matches('input[data-suggestion-list],textarea[data-suggestion-list]')&&document.activeElement===e.target&&owner!==e.target)open(e.target);},true);
  document.addEventListener('click',e=>{if(e.target.closest('select'))e.preventDefault();},true);
- document.addEventListener('focusin',e=>{if(e.target.matches('input[data-suggestion-list]'))open(e.target);});
- document.addEventListener('input',e=>{if(e.target.matches('input[data-suggestion-list]'))open(e.target);});
+ document.addEventListener('focusin',e=>{if(e.target.matches('input[data-suggestion-list],textarea[data-suggestion-list]'))open(e.target);});
+ document.addEventListener('input',e=>{if(e.target.matches('input[data-suggestion-list],textarea[data-suggestion-list]'))open(e.target);});
  document.addEventListener('focusout',e=>{if(e.target===owner)setTimeout(()=>{if(owner&&document.activeElement!==owner)close();},0);});
  document.addEventListener('keydown',e=>{
-  const field=e.target;if(!isSelect(field)&&!field.matches?.('input[data-suggestion-list]'))return;
+  const field=e.target;if(!isSelect(field)&&!field.matches?.('input[data-suggestion-list],textarea[data-suggestion-list]'))return;
   if(e.key==='Escape'&&owner===field){close();e.preventDefault();e.stopPropagation();return;}
   if(e.key==='Tab'){close();return;}
   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)||(isSelect(field)&&['Enter',' '].includes(e.key))){e.preventDefault();e.stopPropagation();if(owner!==field){open(field);return;}if(['Enter',' '].includes(e.key)){if(active>=0)choose(active);return;}highlight(e.key==='Home'?0:e.key==='End'?choices.length-1:(active+(e.key==='ArrowUp'?-1:1)+choices.length)%choices.length);}

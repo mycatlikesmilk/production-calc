@@ -849,5 +849,12 @@
   "Эффективность": "Efficiency",
   "база типа или подтипа": "type or subtype base",
   "эффективность экземпляра": "instance efficiency",
-  "база типа или подтипа × эффективность экземпляра": "type or subtype base × instance efficiency"
+  "база типа или подтипа × эффективность экземпляра": "type or subtype base × instance efficiency",
+  "Несовместимые предметы": "Incompatible items",
+  "Соединить выход со входом. Предметы рецептов должны быть совместимы; служебные узлы подстраиваются под предмет": "Connect an output to an input. Recipe items must be compatible; utility nodes adapt to the item",
+  "Требуется подтип": "Subtype required",
+  "Некорректное требование подтипа": "Invalid subtype requirement",
+  "Для этого типа необходимо выбрать подтип": "This type requires a subtype",
+  "Базовый вариант недоступен: для размещения выберите подтип": "The base variant is unavailable: choose a subtype to place this node",
+  "При включении базовый вариант недоступен: для размещения потребуется подтип": "When enabled, the base variant is unavailable: a subtype is required"
 }
