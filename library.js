@@ -8,8 +8,11 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  const palette=['#86b875','#c69b67','#79aec7','#ca858f','#aa92ca','#d1b85e','#68b5a0','#b3a592'];
  function defaultColor(name){let hash=0;for(const ch of key(name))hash=(hash*31+ch.codePointAt(0))>>>0;return palette[hash%palette.length];}
  function processingTypes(value){if(!Array.isArray(value)||value.length>100||value.some(name=>typeof name!=='string'||!name.trim()||name.trim().length>80))throw Error(uiText("Укажите типы обработки названиями до 80 символов"));return [...new Map(value.map(name=>[key(name),name.trim()])).values()];}
+ function recipeTypes(recipe){
+  const values=recipe.recipeProcessTypes??((recipe.x!==undefined||recipe.machines!==undefined)?undefined:recipe.processTypes),types=processingTypes(values??[recipe.processType??recipe.name??'General']);if(!types.length)throw Error(uiText('Укажите хотя бы один тип обработки'));return types;
+ }
  function machineSettings(type){const baseEfficiency=type.baseEfficiency??100;if(!Number.isFinite(baseEfficiency)||baseEfficiency<0||baseEfficiency>10000)throw Error(uiText("Базовая эффективность: от 0 до 10000%"));if(type.acceptAllRecipes!==undefined&&typeof type.acceptAllRecipes!=='boolean')throw Error(uiText("Некорректная совместимость узла"));return {baseEfficiency,acceptAllRecipes:type.acceptAllRecipes??false,processTypes:processingTypes(type.processTypes??[type.name])};}
- function canProcess(type,recipe){if(!type||type.typeId===null&&!type.id)return true;if(type.acceptAllRecipes)return true;const category=recipe.processType||recipe.name;return (type.processTypes??[type.processType||type.name]).some(name=>key(name)===key(category));}
+ function canProcess(type,recipe){if(!type||type.typeId===null&&!type.id)return true;if(type.acceptAllRecipes)return true;const categories=new Set(recipeTypes(recipe).map(key));return (type.processTypes??[type.processType||type.name]).some(name=>categories.has(key(name)));}
  function itemAppearance(item){
   const raw=item.appearance??{};if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error(uiText('Некорректный стиль предмета'));
   const borderStyle=raw.borderStyle??'none',borderColor=raw.borderColor??item.color??'#888888',lineWidth=raw.lineWidth??1.8,lineStyle=raw.lineStyle??'solid',borderWidth=raw.borderWidth??0,cornerRadius=raw.cornerRadius??0;
@@ -28,15 +31,14 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
    ids.add(r.id);const row=item=>{if(typeof item.item!=='string'||!item.item.trim()||item.item.length>80||!positive(item.amount))throw Error(uiText("Некорректный предмет рецепта"));return {item:item.item.trim(),amount:item.amount};};
    if(r.color!==undefined&&!/^#[0-9a-f]{6}$/i.test(r.color))throw Error(uiText("Некорректный цвет рецепта"));
    const icon=icons.normalize(r.icon);let preferred=r.typeId;
-   if(r.processType===undefined&&!nodeTypes.some(type=>type.id===preferred)){
+   if(r.processType===undefined&&r.processTypes===undefined&&!nodeTypes.some(type=>type.id===preferred)){
     let type=nodeTypes.find(type=>key(type.name)===key(r.name));if(!type){let id=preferred||'type:'+key(r.name),suffix=1;while(nodeTypes.some(type=>type.id===id))id='type:'+key(r.name)+':'+suffix++;type={id,name:r.name.trim().slice(0,80),baseEfficiency:100,acceptAllRecipes:false,processTypes:[r.name.trim().slice(0,80)]};nodeTypes.push(type);}preferred=type.id;
    }
-   const processType=r.processType??nodeTypes.find(type=>type.id===preferred)?.name??r.name;
-   if(typeof processType!=='string'||!processType.trim()||processType.trim().length>80)throw Error(uiText("Введите тип обработки до 80 символов"));
+   const processTypes=processingTypes(r.processTypes??[r.processType??nodeTypes.find(type=>type.id===preferred)?.name??r.name]);if(!processTypes.length)throw Error(uiText('Укажите хотя бы один тип обработки'));const processType=processTypes[0];
    const normalized=semantic.validateNode({...r,inputs:r.inputs.map((v,i)=>({...v,...row(v),id:'i'+i})),outputs:r.outputs.map((v,i)=>({...v,...row(v),id:'o'+i}))});
    const input=v=>({...row(v),...(v.followSource?{followSource:true}:{}),...(v.acceptTags.length?{acceptTags:v.acceptTags}:{}),...(Object.keys(v.matchData).length?{matchData:v.matchData}:{})});
    const output=v=>({...row(v),...(v.action==='create'&&v.chance!==100?{chance:v.chance}:{}),...(v.action==='modify'?{action:'modify',sourceInput:v.sourceInput}:{}),...(v.change.script||v.change.label||v.change.tagsAdd.length||v.change.tagsRemove.length||Object.keys(v.change.data).length?{change:v.change}:{})});
-   return {id:r.id,name:r.name.trim(),processType:processType.trim(),seconds:r.seconds,inputs:normalized.inputs.map(input),outputs:normalized.outputs.map(output),...(icon?{icon}:{}),...(r.color?{color:r.color}:{}),...(preferred?{typeId:String(preferred)}:{}),...(r.subtitle?{subtitle:r.subtitle}:{}),...(normalized.resources?.length?{resources:JSON.parse(JSON.stringify(normalized.resources))}:{})};
+   return {id:r.id,name:r.name.trim(),processType,processTypes,seconds:r.seconds,inputs:normalized.inputs.map(input),outputs:normalized.outputs.map(output),...(icon?{icon}:{}),...(r.color?{color:r.color}:{}),...(preferred?{typeId:String(preferred)}:{}),...(r.subtitle?{subtitle:r.subtitle}:{}),...(normalized.resources?.length?{resources:JSON.parse(JSON.stringify(normalized.resources))}:{})};
   });return {items,recipes,nodeTypes};
  }
  function ensureItems(library,nodes=[]){
@@ -47,17 +49,17 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  function ensureTypes(library,nodes=[]){
   library.nodeTypes??=[];
   const ensure=(id,name)=>{name=name.slice(0,80);let type=library.nodeTypes.find(t=>t.id===id)||library.nodeTypes.find(t=>key(t.name)===key(name));if(!type){let newId=id||'type:'+key(name),suffix=1;while(library.nodeTypes.some(t=>t.id===newId))newId='type:'+key(name)+':'+suffix++;type={id:newId,name,baseEfficiency:100,acceptAllRecipes:false,processTypes:[name]};library.nodeTypes.push(type);}return type.id;};
-  for(const r of library.recipes)if(!r.processType){r.typeId=ensure(r.typeId,r.name);r.processType=library.nodeTypes.find(type=>type.id===r.typeId).name;}
+  for(const r of library.recipes)if(!r.processType&&!r.processTypes?.length){r.typeId=ensure(r.typeId,r.name);r.processType=library.nodeTypes.find(type=>type.id===r.typeId).name;}
   for(const n of allNodes(nodes))if(!['preview','portal','container','source','sink','script','splitter','collector','counter','note'].includes(n.kind)){const saved=library.recipes.find(r=>r.id===n.recipeId);if(n.typeId===null&&!saved?.typeId)continue;n.typeId=ensure(n.typeId||saved?.typeId,n.name);}
   return library;
  }
- function snapshot(n,id){const source={...n,id};if(n.x!==undefined||n.machines!==undefined)source.icon=n.recipeIcon;return normalize({items:[],recipes:[source]}).recipes[0];}
+ function snapshot(n,id){const source={...n,id,processTypes:recipeTypes(n)};if(n.x!==undefined||n.machines!==undefined)source.icon=n.recipeIcon;return normalize({items:[],recipes:[source]}).recipes[0];}
  function instantiate(r,makeId,library,typeId){
   const recipe=snapshot(r,r.id),recipeIcon=recipe.icon;delete recipe.subtitle;delete recipe.icon;
   const compatible=(library?.nodeTypes||[]).filter(type=>canProcess(type,recipe)),hint=typeId??r.sourceTypeId??r.typeId,canonical=library?.typeAliases?.[hint]||hint;
   const type=compatible.find(type=>type.id===canonical)||(!typeId?compatible[0]:null);if(library&&!type)throw Error(uiText("Нет совместимого типа узла для этого рецепта"));
-  const settings=type?machineSettings(type):{baseEfficiency:100,acceptAllRecipes:!recipe.typeId,processTypes:[recipe.processType]};
-  return {...recipe,...settings,...(!recipe.color&&type?.color?{color:type.color}:{}),typeId:type?(type.sourceTypeId||type.id):r.sourceTypeId||recipe.typeId||null,...(recipeIcon?{recipeIcon}:{}),name:type?.name||recipe.name,recipeName:recipe.name,id:makeId(),recipeId:r.id,machines:1,efficiency:100,x:0,y:0,inputs:recipe.inputs.map(r=>({...r,id:makeId()})),outputs:recipe.outputs.map(r=>({...r,id:makeId()}))};
+  const settings=type?machineSettings(type):{baseEfficiency:100,acceptAllRecipes:!recipe.typeId,processTypes:recipeTypes(recipe)};
+  return {...recipe,...settings,recipeProcessTypes:recipeTypes(recipe),...(!recipe.color&&type?.color?{color:type.color}:{}),typeId:type?(type.sourceTypeId||type.id):r.sourceTypeId||recipe.typeId||null,...(recipeIcon?{recipeIcon}:{}),name:type?.name||recipe.name,recipeName:recipe.name,id:makeId(),recipeId:r.id,machines:1,efficiency:100,x:0,y:0,inputs:recipe.inputs.map(r=>({...r,id:makeId()})),outputs:recipe.outputs.map(r=>({...r,id:makeId()}))};
  }
 
  function merge(current,incoming){
@@ -95,7 +97,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   const next=instantiate(r,makeId),mapping=new Map();
   for(const type of ['inputs','outputs']){const free=[...next[type]];for(const old of n[type]){const i=free.findIndex(row=>key(row.item)===key(old.item)&&(row.action||'create')===(old.action||'create'));if(i>=0){const matched=free.splice(i,1)[0];mapping.set(old.id,matched.id);if(type==='outputs'&&old.requirement!==undefined)matched.requirement=old.requirement;}}}
   if(n.portOrder)for(const side of ['inputs','outputs'])if(n.portOrder[side])n.portOrder[side]=n.portOrder[side].map(id=>mapping.get(id)).filter(Boolean);
-  n.inputs=next.inputs;n.outputs=next.outputs;n.seconds=next.seconds;if(next.color)n.color=next.color;else delete n.color;if(next.recipeIcon)n.recipeIcon=next.recipeIcon;else delete n.recipeIcon;delete n.subtitle;n.resources=next.resources||[];n.recipeId=r.id;n.recipeName=r.name;n.processType=r.processType||next.processType;return mapping;
+  n.inputs=next.inputs;n.outputs=next.outputs;n.seconds=next.seconds;if(next.color)n.color=next.color;else delete n.color;if(next.recipeIcon)n.recipeIcon=next.recipeIcon;else delete n.recipeIcon;delete n.subtitle;n.resources=next.resources||[];n.recipeId=r.id;n.recipeName=r.name;n.processType=r.processType||next.processType;n.recipeProcessTypes=recipeTypes(r);return mapping;
  }
  function editRecipe(library,id,draft,nodes,edges,makeId,apply=true,typeAliases={}){
   if(!library.recipes.some(r=>r.id===id))throw Error(uiText("Рецепт не найден"));
@@ -134,13 +136,14 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   for(const source of sources.filter(s=>s.enabled)){
    for(const item of source.data.items)items.set(key(item.name),item);
    for(const type of source.data.nodeTypes)types.set(aliases.get(type.id),{...type,id:aliases.get(type.id),sourceTypeId:type.id});
-   for(const recipe of source.data.recipes){const typeId=aliases.get(recipe.typeId)||recipe.typeId;recipes.set(key(recipe.processType||source.data.nodeTypes.find(type=>type.id===recipe.typeId)?.name||recipe.name)+'\0'+key(recipe.name),{...recipe,typeId,sourceTypeId:recipe.typeId});}
+   for(const recipe of source.data.recipes){const typeId=aliases.get(recipe.typeId)||recipe.typeId;for(const category of recipeTypes(recipe))recipes.set(key(category)+'\0'+key(recipe.name),{recipe:{...recipe,typeId,sourceTypeId:recipe.typeId},category});}
   }
   if(fallback)for(const source of [...sources].reverse()){
    for(const item of source.data.items)if(!items.has(key(item.name)))items.set(key(item.name),item);
    for(const type of source.data.nodeTypes)if(!types.has(aliases.get(type.id)))types.set(aliases.get(type.id),{...type,id:aliases.get(type.id)});
   }
-  return {items:[...items.values()],nodeTypes:[...types.values()],recipes:[...recipes.values()],typeAliases:Object.fromEntries(aliases)};
+  const combined=new Map();for(const {recipe} of recipes.values())if(!combined.has(recipe.id)){const processTypes=recipeTypes(recipe).filter(type=>recipes.get(key(type)+'\0'+key(recipe.name))?.recipe.id===recipe.id);combined.set(recipe.id,{...recipe,processTypes,processType:processTypes[0]});}
+  return {items:[...items.values()],nodeTypes:[...types.values()],recipes:[...combined.values()],typeAliases:Object.fromEntries(aliases)};
  }
  function attach(sources,raw,name,makeId){
   if(sources.length>=32)throw Error(uiText("Максимум 32 библиотеки"));
@@ -149,6 +152,6 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   for(const recipe of data.recipes){recipe.id=id+':recipe:'+recipe.id;recipe.typeId=types.get(recipe.typeId);}
   const title=String(name||raw.name||'Library').trim().slice(0,80)||'Library';return {id,name:title,enabled:true,data};
  }
- const api={itemAppearance,processingTypes,machineSettings,canProcess,normalizeSets,catalog,attach,key,defaultColor,normalize,ensureItems,ensureTypes,snapshot,instantiate,merge,renameItem,itemUsage,renameType,deleteType,applyRecipe,editRecipe};
+ const api={recipeTypes,itemAppearance,processingTypes,machineSettings,canProcess,normalizeSets,catalog,attach,key,defaultColor,normalize,ensureItems,ensureTypes,snapshot,instantiate,merge,renameItem,itemUsage,renameType,deleteType,applyRecipe,editRecipe};
  if(typeof module!=='undefined')module.exports=api;else root.FactoryLibrary=api;
 })(globalThis);

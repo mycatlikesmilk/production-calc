@@ -5,10 +5,11 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  const isSelect=el=>el?.tagName==='SELECT';
  function close(){if(owner){owner.setAttribute('aria-expanded','false');owner.removeAttribute('aria-activedescendant');owner.removeAttribute('aria-controls');}popup?.remove();popup=null;owner=null;choices=[];active=-1;}
  function hydrate(){for(const input of document.querySelectorAll('input[list]')){input.dataset.suggestionList=input.getAttribute('list');input.removeAttribute('list');input.setAttribute('autocomplete','off');}}
+ function tokenPrefix(field){return field.dataset.multipleTokens!==undefined?(field.value.match(/^[\s\S]*[,;\n]\s*/)?.[0]||''):'';}
  function options(el){
   if(isSelect(el))return [...el.options].filter(o=>!o.disabled&&!o.hidden&&(!o.parentElement.disabled)).map(o=>({value:o.value,label:o.label||o.textContent}));
-  const list=document.getElementById(el.dataset.suggestionList),query=el.value.trim().toLocaleLowerCase();
-  return [...(list?.options||[])].filter(o=>!o.disabled&&(!query||o.value.toLocaleLowerCase().includes(query))).map(o=>({value:o.value,label:o.label||o.value}));
+  const prefix=tokenPrefix(el),entered=new Set(prefix.split(/[,;\n]/).map(v=>v.trim().toLocaleLowerCase())),list=document.getElementById(el.dataset.suggestionList),query=el.value.slice(prefix.length).trim().toLocaleLowerCase();
+  return [...(list?.options||[])].filter(o=>!o.disabled&&!entered.has(o.value.toLocaleLowerCase())&&(!query||o.value.toLocaleLowerCase().includes(query))).map(o=>({value:o.value,label:o.label||o.value}));
  }
  function position(){
   if(!popup||!owner)return;
@@ -24,7 +25,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  }
 
  function highlight(index){active=index;for(const [i,button] of [...popup.children].entries()){button.classList.toggle('choice-active',i===active);button.setAttribute('aria-selected',String(i===active));}if(active>=0){const button=popup.children[active];owner.setAttribute('aria-activedescendant',button.id);button.scrollIntoView({block:'nearest'});}else owner.removeAttribute('aria-activedescendant');}
- function choose(index){const field=owner,option=choices[index];if(!field||!option)return;const changed=field.value!==option.value;field.value=option.value;close();field.focus({preventScroll:true});if(changed){field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}close();}
+ function choose(index){const field=owner,option=choices[index];if(!field||!option)return;const value=tokenPrefix(field)+option.value,changed=field.value!==value;field.value=value;close();field.focus({preventScroll:true});if(changed){field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}close();}
  function open(field){
   if(!field||field.disabled||field.readOnly)return;close();choices=options(field);if(!choices.length)return;
   owner=field;popup=document.createElement('div');popup.className='choice-popup';popup.id='choice-popup-'+(++serial);popup.setAttribute('role','listbox');popup.setAttribute('aria-label',field.getAttribute('aria-label')||uiText("Выбор значения"));

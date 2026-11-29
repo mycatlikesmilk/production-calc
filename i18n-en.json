@@ -819,5 +819,10 @@
   "По настройкам предмета": "Use item settings",
   "Пустое поле — настройка предмета. Ноль — без скругления": "Empty uses the item setting. Zero disables rounding",
   "Некорректный радиус углов": "Invalid corner radius",
-  "Радиус углов: от 0 до": "Corner radius: from 0 to"
+  "Радиус углов: от 0 до": "Corner radius: from 0 to",
+  "Укажите хотя бы один тип обработки": "Specify at least one processing type",
+  "Типы обработки": "Processing types",
+  "Типы через запятую": "Comma-separated types",
+  "Типы обработки указываются через запятую. Для совместимости достаточно одного совпадения": "Enter processing types separated by commas. One match is enough for compatibility",
+  "Достаточно совпадения одного типа обработки с узлом. Один рецепт доступен всем совместимым узлам. Сохраняются время при эффективности 100%, предметы и цвет рецепта. Параметры машины хранятся отдельно": "One matching processing type is enough. A recipe is available to all compatible machines. Time at 100% efficiency, items and recipe color are saved. Machine settings are stored separately"
 }
