@@ -169,7 +169,7 @@ function syncMachineDefinitions(nodes=projectNodes()){
 function compatibleRecipes(n){return availableLibrary().recipes.filter(recipe=>FactoryLibrary.canProcess(n,recipe));}
 function refreshProject(){const root=projectRoot();applyProjectFormulas(root);syncMachineDefinitions(root.nodes);FactoryContainers.refreshScene(root,availableLibrary(true));let scene=root;for(const frame of navigation){frame.state.nodes=scene.nodes;frame.state.edges=scene.edges;scene=scene.nodes.find(n=>n.id===frame.id).content;}state.nodes=scene.nodes;state.edges=scene.edges;return root;}
 function projectNodes(){return projectRoot().nodes;}
-function save(trackHistory=true){if(trackHistory)recordEditorHistory();try{persistCurrentProject();storageOK=true;$('#save-state').classList.remove('failed');$('#save-state').title=uiText("Сохранено в браузере");$('#save-caption').textContent=uiText("Автосохранение");rememberProject();}catch{if(storageOK)notifyError(uiText("Не удалось сохранить в браузере. Используйте «Сохранить проект»."));storageOK=false;$('#save-state').classList.add('failed');$('#save-state').title=uiText("Не сохранено — используйте «Сохранить проект»");$('#save-caption').textContent=uiText("Не сохранено");}}
+function save(trackHistory=true){if(window.FactoryOnboarding?.active){window.FactoryOnboarding.sync();return;}if(trackHistory)recordEditorHistory();try{persistCurrentProject();storageOK=true;$('#save-state').classList.remove('failed');$('#save-state').title=uiText("Сохранено в браузере");$('#save-caption').textContent=uiText("Автосохранение");rememberProject();}catch{if(storageOK)notifyError(uiText("Не удалось сохранить в браузере. Используйте «Сохранить проект»."));storageOK=false;$('#save-state').classList.add('failed');$('#save-state').title=uiText("Не сохранено — используйте «Сохранить проект»");$('#save-caption').textContent=uiText("Не сохранено");}}
 function transform(){const v=state.view;$('#world').style.transform=`translate(${v.x}px,${v.y}px) scale(${v.zoom})`;viewport.style.backgroundSize=`${GRID*v.zoom}px ${GRID*v.zoom}px`;viewport.style.backgroundPosition=`${v.x}px ${v.y}px`;positionNodeInspector();window.FactoryChoices?.refresh();}
 function applyTheme(){document.documentElement.dataset.theme=state.theme;$('#theme-icon').textContent=state.theme==='dark'?'☀':'☾';$('#language-state').textContent=(globalThis.FactoryI18n?.language||'ru').toUpperCase();$('#theme-state').textContent=state.theme==='dark'?uiText("Тёмная"):uiText("Светлая");$('#theme-toggle').setAttribute('aria-label',state.theme==='dark'?uiText("Включить светлую тему"):uiText("Включить тёмную тему"));applyCanvas();if(typeof FactoryUIIcons!=='undefined')$('#theme-icon').innerHTML=FactoryUIIcons.html(state.theme==='dark'?'sun':'moon');}
 function applyCanvas(){const c=FactoryCanvas.resolve(state.canvas,state.theme);document.documentElement.style.setProperty('--canvas',c.backgroundColor);document.documentElement.style.setProperty('--grid',c.gridColor);viewport.style.backgroundImage=FactoryCanvas.image(state.canvas,state.theme);}
@@ -263,7 +263,7 @@ function togglePanel(panelId,buttonId,otherPanel,otherButton){const panel=$('#'+
 $('#app-menu-toggle').onclick=()=>togglePanel('main-menu','app-menu-toggle','tools-panel','tools-toggle');
 $('#tools-toggle').onclick=()=>togglePanel('tools-panel','tools-toggle','main-menu','app-menu-toggle');
 $('#main-menu').hidden=true;$('#tools-panel').hidden=true;
-window.addEventListener('pointerdown',e=>{if(e.target.closest('#main-menu,#app-menu-toggle,#tools-panel,#tools-toggle'))return;$('#main-menu').hidden=true;$('#tools-panel').hidden=true;$('#app-menu-toggle').setAttribute('aria-expanded','false');$('#tools-toggle').setAttribute('aria-expanded','false');});
+window.addEventListener('pointerdown',e=>{if(window.FactoryOnboarding?.active)return;if(e.target.closest('#main-menu,#app-menu-toggle,#tools-panel,#tools-toggle'))return;$('#main-menu').hidden=true;$('#tools-panel').hidden=true;$('#app-menu-toggle').setAttribute('aria-expanded','false');$('#tools-toggle').setAttribute('aria-expanded','false');});
 function portalHTML(n,ghost=false){
  const incoming=n.direction==='in',port=incoming?n.inputs[0]:n.outputs[0],label=incoming?uiText("Вход портала"):uiText("Выход портала");
  return uiText("<article class=\"node portal-node {0}\" {1} style=\"left:{2}px;top:{3}px;--portal-color:{4}\"><div class=\"portal-head\">{5}<span>{6}</span><button data-find-portals=\"{7}\" title=\"Найти все порталы с этим ID\" aria-label=\"Найти связанные порталы\">⌖</button><button data-delete-node=\"{8}\" title=\"Удалить портал\">×</button></div><input class=\"portal-channel\" data-field=\"channel\" value=\"{9}\" list=\"portal-channels\" aria-label=\"ID сети порталов\" title=\"Одинаковый ID связывает порталы по всей схеме\" maxlength=\"80\" required><button class=\"port {10}\" data-port=\"{11}\" data-type=\"{12}\" aria-label=\"{13}\"></button><div class=\"portal-foot\">{14}<output class=\"portal-state\" data-portal-state=\"{15}\" title=\"Поток портала\">Нет потока</output>{16}</div></article>", [!ghost&&selected.has(n.id)?'selected':'', ghost?'':`data-node="${esc(n.id)}"`, n.x, n.y, itemColor('portal:'+n.channel), nodeIconDisplay(n,"◎"), incoming?uiText("Вход"):uiText("Выход"), esc(n.id), esc(n.id), esc(n.channel), incoming?'input':'output', esc(port.id), incoming?'input':'output', label, incoming?itemIconSlot(port):"", esc(n.id), incoming?"":itemIconSlot(port)]);
@@ -351,7 +351,7 @@ function render(){
  $('#nodes').innerHTML=nodeInspectorHTML()+state.nodes.map(n=>nodeHTML(n)).join('');
  $('#empty-hint').hidden=state.nodes.length>0;
  $('#unit-state').textContent=state.unit==='m'?uiText("шт/мин"):uiText("шт/с");
- resizeNotes();updateProjectTitle();applyTheme();$('#row-reorder-toggle').setAttribute('aria-pressed',String(reorderRowsEnabled));$('#row-reorder-state').textContent=uiText(reorderRowsEnabled?'Вкл':'Выкл');transform();recalculate();updateMode();updateItemSuggestions();decorateUI();
+ resizeNotes();updateProjectTitle();applyTheme();$('#row-reorder-toggle').setAttribute('aria-pressed',String(reorderRowsEnabled));$('#row-reorder-state').textContent=uiText(reorderRowsEnabled?'Вкл':'Выкл');transform();recalculate();updateMode();updateItemSuggestions();decorateUI();window.FactoryOnboarding?.sync();
 }
 function positionNodeInspector(){
  const panel=$('#node-inspector');if(!panel||!nodeInspector)return;
@@ -899,9 +899,11 @@ for(const id of ['help','file-menu']){const panel=$('#'+id);let outsideStart=fal
 const RECENT_STORAGE='potok-recent-projects';
 let recentProjects=[];try{const records=JSON.parse(localStorage.getItem(RECENT_STORAGE)||'[]');if(Array.isArray(records))recentProjects=records.filter(r=>r&&typeof r.id==='string'&&r.project&&Array.isArray(r.project.nodes)).slice(0,8);}catch{}
 function persistCurrentProject(){
+ if(window.FactoryOnboarding?.active)return;
  const contents=JSON.stringify(projectRoot());for(;;){try{localStorage.setItem(STORAGE,contents);return;}catch(error){if(!recentProjects.length)throw error;recentProjects.pop();localStorage.setItem(RECENT_STORAGE,JSON.stringify(recentProjects));}}
 }
 function rememberProject(){
+ if(window.FactoryOnboarding?.active)return;
  const project=structuredClone(projectRoot());project.projectId??=uid();state.projectId=project.projectId;
  recentProjects=[{id:project.projectId,name:project.name,updatedAt:Date.now(),project},...recentProjects.filter(r=>r.id!==project.projectId)].slice(0,8);
  while(recentProjects.length){try{localStorage.setItem(RECENT_STORAGE,JSON.stringify(recentProjects));break;}catch{recentProjects.pop();}}
@@ -942,6 +944,7 @@ function loadProjectDocument(data){
  const imported=validate(structuredClone(data));if(storageOK)save();resetProjectEditors();navigation=[];state=imported;calculationSignature=null;drag=null;spaceDown=false;connection=null;selected.clear();selectedEdge=null;hoveredId=null;clearBrush();$('#library-panel').hidden=true;closeProjectMenu();render();resetEditorSession();save();return state;
 }
 function resetProjectEditors(){
+ window.FactoryOnboarding?.finish();
  clearErrorNotices();lastCalculationErrors.clear();
  typePickerIntent=null;machineTypeDraft=null;machineTypeCreating=false;machineTypeCreateIntent=null;
  resetNewItemIcon(true);
@@ -1052,7 +1055,7 @@ function assignType(n,id,subtypeId){
  const recipe=availableLibrary().recipes.find(recipe=>recipe.id===n.recipeId);if(recipe&&!FactoryLibrary.canProcess(n,recipe)){delete n.recipeId;delete n.recipeName;delete n.recipeIcon;delete n.processType;delete n.recipeProcessTypes;}rememberNodeType(type);
 }
 
-function rememberNodeType(type){if(!type)return;recentTypeNames=[type.name,...recentTypeNames.filter(name=>FactoryLibrary.key(name)!==FactoryLibrary.key(type.name))].slice(0,5);try{localStorage.setItem('potok-recent-node-types',JSON.stringify(recentTypeNames));}catch{}}
+function rememberNodeType(type){if(!type)return;recentTypeNames=[type.name,...recentTypeNames.filter(name=>FactoryLibrary.key(name)!==FactoryLibrary.key(type.name))].slice(0,5);try{if(!window.FactoryOnboarding?.active)localStorage.setItem('potok-recent-node-types',JSON.stringify(recentTypeNames));}catch{}}
 function machineFromType(type,subtypeId){const variant=FactoryLibrary.subtype(type,subtypeId);if(subtypeId&&!variant)throw Error(uiText('Подтип не найден'));if(type.abstract&&!variant)throw Error(uiText('Для этого типа необходимо выбрать подтип'));return {id:uid(),typeId:type.sourceTypeId||type.id,name:FactoryLibrary.machineName(type,subtypeId),...(variant?{subtypeId:variant.id,subtypeName:variant.name}:{}),...(type.color?{color:type.color}:{}),...FactoryLibrary.machineSettings(type,subtypeId),seconds:1,machines:1,efficiency:100,x:0,y:0,collapsed:false,inputs:[],outputs:[]};}
 function pickerTypes(){const recipe=typePickerIntent?.recipeId?availableLibrary().recipes.find(r=>r.id===typePickerIntent.recipeId):null,rank=name=>{const index=recentTypeNames.findIndex(n=>FactoryLibrary.key(n)===FactoryLibrary.key(name));return index<0?1000:index;};return availableLibrary().nodeTypes.filter(type=>!recipe||FactoryLibrary.canProcess(type,recipe)).sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,globalThis.FactoryI18n?.language||'en'));}
 function renderTypePicker(){

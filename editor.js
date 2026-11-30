@@ -9,7 +9,7 @@ function editorSnapshot(){
  return {value:JSON.stringify({project,path:navigation.map(f=>f.id),selected:[...selected]}),key:JSON.stringify(meaningful)};
 }
 function resetEditorHistory(){const s=editorSnapshot();undoHistory.reset(s.value,s.key);}
-function recordEditorHistory(){const s=editorSnapshot();undoHistory.record(s.value,s.key,isEditable(document.activeElement)?document.activeElement:null);}
+function recordEditorHistory(){if(window.FactoryOnboarding?.active)return;const s=editorSnapshot();undoHistory.record(s.value,s.key,isEditable(document.activeElement)?document.activeElement:null);}
 function restoreEditorHistory(value){
  const pack=JSON.parse(value),old=projectRoot(),path=navigation.map(f=>f.id),settings={theme:state.theme,unit:state.unit,canvas:state.canvas,balanceMode:state.balanceMode},views=new Map();
  function scenes(scene,id,restore=false){if(restore){if(views.has(id))scene.view=views.get(id);}else views.set(id,scene.view);for(const n of scene.nodes)if(n.kind==='container')scenes(n.content,n.id,restore);}
@@ -19,8 +19,8 @@ function restoreEditorHistory(value){
  selected=new Set(pack.selected.filter(id=>state.nodes.some(n=>n.id===id)));selectedEdge=null;calculationSignature=null;
  render();renderLibrary();save(false);
 }
-function undoEditor(){const value=undoHistory.undo();if(value!==null)restoreEditorHistory(value);}
-function redoEditor(){const value=undoHistory.redo();if(value!==null)restoreEditorHistory(value);}
+function undoEditor(){if(window.FactoryOnboarding?.active)return;const value=undoHistory.undo();if(value!==null)restoreEditorHistory(value);}
+function redoEditor(){if(window.FactoryOnboarding?.active)return;const value=undoHistory.redo();if(value!==null)restoreEditorHistory(value);}
 function copyRegion(cut=false){
  const nodes=state.nodes.filter(n=>selected.has(n.id));if(!nodes.length)return false;
  const ports=new Set(nodes.flatMap(n=>[...n.inputs,...n.outputs].map(r=>r.id)));
