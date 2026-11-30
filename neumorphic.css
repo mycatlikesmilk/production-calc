@@ -742,3 +742,12 @@ body:has(#onboarding-dialog[open]) .choice-popup{z-index:1101}
 #onboarding-card[data-ready=true]{background:color-mix(in srgb,var(--panel) 88%,#64a66c 12%);border-color:color-mix(in srgb,var(--neo-edge) 65%,#64a66c 35%)}
 #onboarding-card{transition:background-color .2s,border-color .2s}
 @media(prefers-reduced-motion:reduce){#onboarding-card{transition:none}}
+
+/* Recipe drafts remain visually distinct in both themes and in the inspector. */
+.node.node-draft,.node.node-draft.selected,.node.node-draft.hovered,.node.node-draft.selected.hovered{
+ background:repeating-linear-gradient(135deg,transparent 0 28px,color-mix(in srgb,var(--text) 9%,transparent) 28px 56px),linear-gradient(var(--node-tint,transparent),var(--node-tint,transparent)),var(--panel)
+}
+.node-fixed input[readonly]{cursor:default;box-shadow:none;background:transparent}
+.node-fixed .ingredient-amount{grid-template-columns:minmax(0,1fr) 18px}
+.node-edit-mode{width:20px;height:20px;padding:2px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.node-edit-mode .ui-icon{width:16px;height:16px}

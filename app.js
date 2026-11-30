@@ -26,6 +26,7 @@ function validate(s,depth=0,ids=new Set()){
   if(n.subtypeId!==undefined&&(typeof n.subtypeId!=='string'||!n.subtypeId||n.subtypeId.length>150))throw Error(uiText('Подтип не найден'));if(n.subtypeName!==undefined&&(typeof n.subtypeName!=='string'||n.subtypeName.length>80))throw Error(uiText('Некорректный подтип'));
   if(n.recipeProcessTypes!==undefined){n.recipeProcessTypes=FactoryLibrary.processingTypes(n.recipeProcessTypes);if(!n.recipeProcessTypes.length)throw Error(uiText('Укажите хотя бы один тип обработки'));n.processType=n.recipeProcessTypes[0];}
   n.efficiency??=100;if(n.baseEfficiency!==undefined&&(!Number.isFinite(n.baseEfficiency)||n.baseEfficiency<0||n.baseEfficiency>10000))throw Error(uiText("Базовая эффективность: от 0 до 10000%"));
+  if(n.editable!==undefined&&typeof n.editable!=='boolean')throw Error(uiText('Некорректное состояние редактирования узла'));
   if(n.disabled!==undefined&&typeof n.disabled!=='boolean')throw Error(uiText("Некорректное состояние узла"));
   if(n.icon!==undefined)n.icon=FactoryIcons.normalize(n.icon);if(n.recipeIcon!==undefined)n.recipeIcon=FactoryIcons.normalize(n.recipeIcon);
   if(n.collapsed!==undefined&&typeof n.collapsed!=='boolean')throw Error(uiText("Некорректный режим сворачивания узла"));
@@ -212,7 +213,7 @@ function utilityNodeHTML(n,ghost=false){
  return uiText("<article class=\"node utility-node {0} {1} {2}\" {3} style=\"left:{4}px;top:{5}px\"><div class=\"utility-head\"><strong>{6}<span class=\"utility-title\">{7}</span></strong><output data-utility-state=\"{8}\"></output><button data-delete-node=\"{9}\" aria-label=\"Удалить узел\">×</button></div>{10}</article>", [source?'utility-source':'utility-sink', source&&demand?'utility-automatic':!source&&!limited?'utility-unlimited':'', !ghost&&selected.has(n.id)?'selected':'', ghost?'':`data-node="${esc(n.id)}"`, n.x, n.y, nodeIconDisplay(n,source?'◌':'●'), source?uiText("Источник"):uiText("Поглотитель"), esc(n.id), esc(n.id), source?uiText("<div class=\"ingredient utility-source-body\" style=\"--item-color:{0}\"><button class=\"port output\" data-port=\"{1}\" data-type=\"output\" aria-label=\"Выход источника\"></button><div class=\"ingredient-title\">{2}<input class=\"ingredient-name\" list=\"item-suggestions\" autocomplete=\"off\" data-row=\"{3}\" data-field=\"item\" value=\"{4}\" maxlength=\"80\" required aria-label=\"Предмет источника\">{5}</div><div class=\"utility-params\">{6}{7}</div></div>", [itemColor(r.item), esc(r.id), itemStatusDot(r), esc(r.id), esc(r.item), itemIconSlot(r), utilityModeButton(n), demand?uiText("<span class=\"utility-mode-caption\">По потребности</span>"):uiText("<input data-row=\"{0}\" data-field=\"amount\" type=\"number\" min=\"0.001\" max=\"1000000000\" step=\"any\" required value=\"{1}\" aria-label=\"Количество предметов\" title=\"Предметов за выпуск\"><span>/</span><input data-field=\"seconds\" type=\"number\" min=\"0.001\" max=\"1000000000\" step=\"any\" required value=\"{2}\" aria-label=\"Интервал выпуска в секундах\" title=\"Интервал, секунды\"><span>с</span>", [esc(r.id), r.amount, n.seconds])]):uiText("<button class=\"port input\" data-port=\"{0}\" data-type=\"input\" aria-label=\"Вход поглотителя\"></button><div class=\"sink-caption\">{1}{2}<span data-sink-item=\"{3}\">Любые предметы</span></div><div class=\"utility-params sink-params\">{4}{5}</div>", [esc(r.id), itemStatusDot(r), itemIconSlot(r), esc(n.id), utilityModeButton(n), limited?uiText("<input data-sink-limit=\"{0}\" type=\"number\" min=\"0.001\" max=\"{1}\" step=\"any\" required value=\"{2}\" aria-label=\"Лимит поглощения\"><span>/{3}</span>", [esc(n.id), state.unit==='m'?6e10:1e9, (n.limit??1)*(state.unit==='m'?60:1), unit()]):uiText("<span class=\"utility-mode-caption\">Поглощать всё</span>")])]);
 }
 $('#nodes').addEventListener('change',e=>{
- const t=e.target;if(!t.dataset.utilityMode&&!t.dataset.sinkLimit)return;const n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node);if(!n)return;
+ const t=e.target;if(!t.dataset.utilityMode&&!t.dataset.sinkLimit)return;const n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node);if(!n||!canChangeNodeField(n,t.dataset.field))return;
  if(t.dataset.utilityMode){if(!['sourceMode','sinkMode'].includes(t.dataset.utilityMode))return;n[t.dataset.utilityMode]=t.value;}else{const value=Number(t.value)/(state.unit==='m'?60:1);if(!Number.isFinite(value)||value<=0||value>1e9){render();return;}n.limit=value;}
  FactorySemantics.validateNode(n);render();save();
 });
@@ -323,12 +324,47 @@ function compactNodeHTML(n,ghost=false){
  const layout=FactoryModel.nodeLayout(n);
  return uiText("<article class=\"node collapsed-node {0}\" {1} style=\"left:{2}px;top:{3}px;width:{4}px;height:{5}px;{6}\"><div class=\"node-head\">{7}<span class=\"compact-title\" data-name-area title=\"{8}\"><strong>{9}</strong><span data-compact-recipe title=\"{10}\">{11}{12}{13}</span></span>{14}<button data-inspect-node=\"{15}\" title=\"Редактировать в отдельном окне\" aria-label=\"Редактировать в отдельном окне\">◉</button></div><div class=\"compact-columns\">{16}</div><div class=\"node-foot\"><span data-node-status=\"{17}\"></span></div></article>", [!ghost&&selected.has(n.id)?'selected':'', ghost?'':`data-node="${esc(n.id)}"`, n.x, n.y, layout.width, layout.height, n.color?`--node-color:${n.color};--node-tint:${n.color}33;--node-header:${n.color}66`:'', nodeIconDisplay(n), esc(displayName(n)), esc(displayName(n)), esc(n.recipeName||uiText("Без рецепта")), n.calculationMode==='backward'?uiText("<span title=\"Подсчёт с конца\">← </span>"):'', iconHTML(n.recipeIcon), esc(n.kind==='preview'?uiText("Предпросмотр"):n.recipeName||uiText("Без рецепта")), collapseButton(n), esc(n.id), ['inputs','outputs'].map(side=>`<div>${n[side].map(r=>uiText("<div class=\"compact-ingredient\" style=\"--item-color:{0}\"><button class=\"port {1}\" data-port=\"{2}\" data-type=\"{3}\" aria-label=\"{4}: {5}\"></button><div class=\"ingredient-title compact-item-title\">{6}{7}<span data-compact-name=\"{8}\" title=\"{9}\">{10}</span>{11}</div><output data-rate=\"{12}\" title=\"Факт / план, шт/{13}\"></output></div>", [itemColor(r.item), side==='inputs'?'input':'output', esc(r.id), side==='inputs'?'input':'output', side==='inputs'?uiText("Вход"):uiText("Выход"), esc(r.item), itemStatusDot(r), side==="inputs"?itemIconSlot(r):"", esc(r.id), esc(r.item), esc(r.item), side==="outputs"?itemIconSlot(r):"", esc(r.id), unit()])).join('')}</div>`).join(''), esc(n.id)]);
 }
+function nodeRecipeEditable(n){return !!n&&(!!n.kind||n.editable===true||n.editable!==false&&(!n.typeId||!n.recipeId));}
+function canChangeNodeField(n,field){return nodeRecipeEditable(n)||!['name','item','amount','seconds'].includes(field);}
+function nodeModeHTML(n,html){
+ if(n.kind)return html;
+ const editable=nodeRecipeEditable(n),label=uiText(editable?'Закрепить узел':'Редактировать узел'),icon=typeof FactoryUIIcons!=='undefined'?FactoryUIIcons.html(editable?'check':'edit'):(editable?'✓':'✎');
+ html=html.replace('class="node ','class="node '+(editable?'node-draft ':'node-fixed '));
+ const button='<button type="button" class="node-edit-mode" data-node-edit-mode="'+esc(n.id)+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" aria-pressed="'+editable+'">'+icon+'</button>';
+ if(n.collapsed)return html;
+ if(html.includes('<span class="node-controls">'))html=html.replace('<span class="node-controls">','<span class="node-controls">'+button);
+ else html=html.replace('<div class="node-head">','<div class="node-head">'+button);
+ if(editable)return html.replace(/(<button[^>]*data-change-type="[^"]*"[^>]*title=")[^"]*/,(_,prefix)=>prefix+esc(uiText('Сохранить новый тип узла')));
+ html=html.replace(/<button\b[^>]*data-(?:save-recipe|add-row|remove-row|row-settings)="[^"]*"[^>]*>[\s\S]*?<\/button>/g,'');
+ html=html.replace(/<input\b[^>]*>/g,tag=>/data-field="(?:name|item|amount|seconds)"/.test(tag)?tag.replace(/\sreadonly\b/g,'').replace(/>$/,' readonly aria-readonly="true">'):tag);
+ return html.replaceAll(uiText('Перетащить узел · двойной клик — изменить название'),uiText('Перетащить узел'));
+}
+function toggleNodeEditing(id){
+ const n=state.nodes.find(n=>n.id===id);if(!n||n.kind)return;
+ if(nodeRecipeEditable(n)){
+  const type=libraryType(n.typeId),recipe=availableLibrary().recipes.find(r=>r.id===n.recipeId);
+  const shape=value=>{const r=FactoryLibrary.snapshot({...value,name:'Recipe'},'compare');return JSON.stringify([r.seconds,r.inputs,r.outputs]);};
+  if(!type||!recipe||n.name!==FactoryLibrary.machineName(type,n.subtypeId)||!FactoryLibrary.canProcess(n,recipe)||shape(n)!==shape(recipe))return notifyError(uiText('Сначала сохраните тип узла и изменения рецепта'));
+  n.editable=false;
+ }else n.editable=true;
+ render();save();
+}
+function createDraftNode(intent){
+ closeTypePicker();
+ if(intent?.mode==='linked'){pendingLink=structuredClone(intent.link);createLinkedNode(null);return;}
+ const recipe=intent?.recipeId?availableLibrary().recipes.find(r=>r.id===intent.recipeId):null;
+ const n=recipe?FactoryLibrary.instantiate(recipe,uid):{id:uid(),name:'New node',seconds:1,machines:1,efficiency:100,inputs:[],outputs:[]};
+ Object.assign(n,{typeId:null,editable:true,collapsed:false,x:0,y:0});
+ if(intent?.mode==='type-brush'||intent?.mode==='recipe'){takeNewMachine(n);return;}
+ if(state.nodes.length>=500)return notifyError(uiText('Максимум 500 узлов'));
+ const point=intent?.point||worldPoint(lastPointer);Object.assign(n,point.free?{x:point.x,y:point.y}:snapPoint(point));state.nodes.push(n);selected=new Set([n.id]);nodeInspector=null;render();save();
+}
 function ingredientHTML(r,type){
  if(r.consumerId)return operationIngredientHTML(r);
  return uiText("<div class=\"ingredient\" data-row-wrap=\"{0}\" style=\"--item-color:{1}\"><button type=\"button\" class=\"port {2}\" data-port=\"{3}\" data-type=\"{4}\" aria-label=\"{5}: {6}\" title=\"Перетяните связь\"></button><div class=\"ingredient-fields\"><div class=\"ingredient-title\">{7}{8}<input class=\"ingredient-name\" {9} list=\"item-suggestions\" autocomplete=\"off\" data-row=\"{10}\" data-field=\"item\" value=\"{11}\" aria-label=\"Название предмета\" maxlength=\"80\" required>{12}</div><div class=\"ingredient-amount\"><input type=\"number\" data-row=\"{13}\" data-field=\"amount\" value=\"{14}\" aria-label=\"Количество за цикл\" title=\"Количество за цикл одной машины\" min=\"0.001\" max=\"1000000000\" step=\"any\" required><span>шт</span><output data-rate=\"{15}\"></output><button type=\"button\" class=\"row-settings\" data-row-settings=\"{16}\" title=\"Теги, данные и действие\">⋯</button><button type=\"button\" class=\"remove-row\" data-remove-row=\"{17}\" aria-label=\"Удалить предмет\">×</button></div>{18}<div class=\"ingredient-balance\" data-row-balance=\"{19}\" title=\"Дефицит / излишек\"></div></div></div>", [esc(r.id), itemColor(r.item), type, esc(r.id), type, type==='input'?uiText("Вход"):uiText("Выход"), esc(r.item), itemStatusDot(r), type==="input"?itemIconSlot(r):"", type==='output'&&r.action==='modify'?'readonly':'', esc(r.id), esc(r.item), type==="output"?itemIconSlot(r):"", esc(r.id), r.amount, esc(r.id), esc(r.id), esc(r.id), type==='output'?uiText("<label class=\"requirement-field\"><span>Требование</span><input type=\"number\" data-row=\"{0}\" data-field=\"requirement\" value=\"{1}\" min=\"0\" max=\"{2}\" step=\"any\" placeholder=\"—\" aria-label=\"Требуемый выпуск {3} в {4}\"><span>/{5}</span></label>", [esc(r.id), requirementValue(r.requirement), state.unit==='m'?6e13:1e12, esc(r.item), unit(), unit()]):'<div class="requirement-spacer"></div>', esc(r.id)]);
 }
 function rowReorderHandle(row,side){return uiText('<button type="button" class="row-reorder-handle" data-reorder-row="{0}" data-reorder-side="{1}" title="Перетащить предмет" aria-label="Перетащить предмет">{2}</button>',[esc(row.id),side,typeof FactoryUIIcons!=='undefined'?FactoryUIIcons.html('grip'):'⋮']);}
-function nodeHTML(n,ghost=false){const view=!n.kind?{...n,inputs:FactoryModel.visualRows(n,'inputs'),outputs:FactoryModel.visualRows(n,'outputs')}:n;let html=renderNodeHTML(view,ghost);if(!n.kind&&!n.collapsed)html=html.replace('<span>'+uiText('Машин')+'</span>','<span class="machines-caption">'+uiText('Машин')+'<button type="button" data-fit-machines="'+esc(n.id)+'" title="'+esc(uiText('Подобрать машины. Shift — дробное количество'))+'">'+(typeof FactoryUIIcons!=='undefined'?FactoryUIIcons.html('calculator'):'▦')+'</button></span>');if(n.collapsed)for(const side of ['inputs','outputs'])for(const row of n[side]){const needle='data-rate="'+esc(row.id)+'"',start=html.indexOf('<output '+needle);if(start>=0){const end=html.indexOf('</output>',start)+9;html=html.slice(0,end)+transportButton(n,row,side,true)+html.slice(end);}}if(n.kind==='container'&&!n.collapsed)html=html.replace('<div class="container-actions">','<div class="container-actions">'+uiText('<button data-container-group="{0}" title="Группа узлов">×{1}</button>',[esc(n.id),number(n.multiplierGroup?.multiplier??1)]));if(reorderRowsEnabled&&!ghost&&!n.kind&&(n.inputs.length>1||n.outputs.length>1)){html=html.replace('class="node ','class="node reorder-rows ');html=html.replace(/<button (?:type="button" )?class="port (input|output)" data-port="([^"]+)"/g,(prefix,type,id)=>{const side=type==='input'?'inputs':'outputs',row=n[side].find(row=>esc(row.id)===id);return row&&n[side].length>1?rowReorderHandle(row,side)+prefix:prefix;});}if(!n.collapsed){const control=html.match(/<button class="collapse-node"[^>]*>[\s\S]*?<\/button>/);if(control){html=html.replace(control[0],'').replace('<div class="node-head">','<div class="node-head">'+control[0]);}}if(n.kind&&n.kind!=='container'&&!n.collapsed){const buttons=['inputs','outputs'].flatMap(side=>n[side].filter(r=>r.transport).map(r=>transportButton(n,r,side))).join('');if(buttons)html=html.replace('</article>','<div class="service-transport">'+buttons+'</div></article>');}return n.disabled?html.replace('class="node ','class="node is-disabled '):html;}
+function nodeHTML(n,ghost=false){const view=!n.kind?{...n,inputs:FactoryModel.visualRows(n,'inputs'),outputs:FactoryModel.visualRows(n,'outputs')}:n;let html=renderNodeHTML(view,ghost);if(!n.kind&&!n.collapsed)html=html.replace('<span>'+uiText('Машин')+'</span>','<span class="machines-caption">'+uiText('Машин')+'<button type="button" data-fit-machines="'+esc(n.id)+'" title="'+esc(uiText('Подобрать машины. Shift — дробное количество'))+'">'+(typeof FactoryUIIcons!=='undefined'?FactoryUIIcons.html('calculator'):'▦')+'</button></span>');if(n.collapsed)for(const side of ['inputs','outputs'])for(const row of n[side]){const needle='data-rate="'+esc(row.id)+'"',start=html.indexOf('<output '+needle);if(start>=0){const end=html.indexOf('</output>',start)+9;html=html.slice(0,end)+transportButton(n,row,side,true)+html.slice(end);}}if(n.kind==='container'&&!n.collapsed)html=html.replace('<div class="container-actions">','<div class="container-actions">'+uiText('<button data-container-group="{0}" title="Группа узлов">×{1}</button>',[esc(n.id),number(n.multiplierGroup?.multiplier??1)]));if(reorderRowsEnabled&&!ghost&&!n.kind&&(n.inputs.length>1||n.outputs.length>1)){html=html.replace('class="node ','class="node reorder-rows ');html=html.replace(/<button (?:type="button" )?class="port (input|output)" data-port="([^"]+)"/g,(prefix,type,id)=>{const side=type==='input'?'inputs':'outputs',row=n[side].find(row=>esc(row.id)===id);return row&&n[side].length>1?rowReorderHandle(row,side)+prefix:prefix;});}if(!n.collapsed){const control=html.match(/<button class="collapse-node"[^>]*>[\s\S]*?<\/button>/);if(control){html=html.replace(control[0],'').replace('<div class="node-head">','<div class="node-head">'+control[0]);}}if(n.kind&&n.kind!=='container'&&!n.collapsed){const buttons=['inputs','outputs'].flatMap(side=>n[side].filter(r=>r.transport).map(r=>transportButton(n,r,side))).join('');if(buttons)html=html.replace('</article>','<div class="service-transport">'+buttons+'</div></article>');}html=nodeModeHTML(n,html);return n.disabled?html.replace('class="node ','class="node is-disabled '):html;}
 function renderNodeHTML(n,ghost=false){
  if(n.kind==='passive')return passiveNodeHTML(n,ghost);
  if(n.kind==='note')return noteNodeHTML(n,ghost);
@@ -556,7 +592,7 @@ function placeCopy(){if(!brush)return;updateBrush();if(regionBrush){placeRegion(
 function createNode(p){if(state.nodes.length>=500)return notifyError(uiText('Максимум 500 узлов'));openTypePicker({mode:'canvas',point:{...p}});}
 function deleteNodes(ids){state.nodes=state.nodes.filter(n=>!ids.has(n.id));cleanupEdges();selected.clear();connection=null;render();save();}
 function deleteEdge(){if(!selectedEdge)return;state.edges=state.edges.filter(e=>e.id!==selectedEdge);selectedEdge=null;recalculate();updateMode();save();}
-function beginNameEdit(input){if(!input)return;const n=state.nodes.find(n=>n.id===input.closest('[data-node]')?.dataset.node);if(n)input.value=n.name;input.readOnly=false;input.tabIndex=0;input.focus();input.select();}
+function beginNameEdit(input){if(!input)return;const n=state.nodes.find(n=>n.id===input.closest('[data-node]')?.dataset.node);if(!n||!nodeRecipeEditable(n))return;input.value=n.name;input.readOnly=false;input.tabIndex=0;input.focus();input.select();}
 function finishNameEdit(input){
  if(input.readOnly)return;
  const n=state.nodes.find(n=>n.id===input.closest('[data-node]')?.dataset.node);if(!n)return;
@@ -574,8 +610,8 @@ $('#nodes').addEventListener('keydown',e=>{
 });
 $('#nodes').addEventListener('wheel',e=>{
  const t=e.target;if(!(t instanceof HTMLInputElement)||document.activeElement!==t||e.deltaY===0)return;
- const field=t.dataset.field,quantity=field==='amount'&&t.dataset.row;if(!quantity&&!['machines','efficiency','seconds'].includes(field))return;
- const n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node);if(!n)return;
+ const field=t.dataset.field,quantity=field==='amount'&&t.dataset.row;if(t.readOnly||!quantity&&!['machines','efficiency','seconds'].includes(field))return;
+ const n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node);if(!n||!canChangeNodeField(n,t.dataset.field))return;
  e.preventDefault();e.stopPropagation();const value=Number(t.value);if(!Number.isFinite(value))return;
  const step=field==='efficiency'?5:1,min=field==='efficiency'?0:field==='machines'?1:0.001,max=field==='efficiency'?10000:1e9,next=Math.max(min,Math.min(max,value+(e.deltaY<0?step:-step)));
  const candidate=structuredClone(n);if(quantity){const row=[...candidate.inputs,...candidate.outputs].find(r=>r.id===t.dataset.row);if(!row)return;row.amount=next;}else candidate[field]=next;
@@ -584,7 +620,7 @@ $('#nodes').addEventListener('wheel',e=>{
 },{passive:false});
 $('#nodes').addEventListener('input',e=>{
  const t=e.target;if(!(t instanceof HTMLInputElement)||!t.dataset.field)return;
- const n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node);if(!n)return;
+ const n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node);if(!n||!canChangeNodeField(n,t.dataset.field))return;
  if(t.dataset.field==='color'){if(/^#[0-9a-f]{6}$/i.test(t.value)){n.color=t.value;applyNodeColor(n);syncNodeInspector();save();}return;}
  if(t.type!=='number'||!t.checkValidity())return;
  if(t.dataset.row&&t.dataset.field==='amount'){
@@ -595,7 +631,7 @@ $('#nodes').addEventListener('input',e=>{
 });
 $('#nodes').addEventListener('change',e=>{
  const t=e.target;if(!(t instanceof HTMLInputElement)||!t.dataset.field)return;
- const n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node);if(!n)return;
+ const n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node);if(!n||!canChangeNodeField(n,t.dataset.field))return;
  const row=t.dataset.row?[...n.inputs,...n.outputs].find(r=>r.id===t.dataset.row):null,field=t.dataset.field,record=row||n;
  if(field==='color'){if(/^#[0-9a-f]{6}$/i.test(t.value)){n.color=t.value;applyNodeColor(n);save();}return;}
  if(field==='name'&&t.readOnly)return;
@@ -609,6 +645,7 @@ $('#nodes').addEventListener('click',e=>{
  if(e.target.closest('[data-close-inspector]')){nodeInspector=null;render();return;}
  const button=e.target.closest('button');if(!button||button.dataset.port)return;
  const n=state.nodes.find(n=>n.id===button.closest('[data-node]')?.dataset.node);if(!n)return;
+ if(button.dataset.nodeEditMode){toggleNodeEditing(n.id);return;}
  if(button.dataset.fitMachines){fitMachineCount(n.id,e.shiftKey);return;}
  if(button.dataset.inspectNode){openNodeInspector(n.id);return;}
  if(button.dataset.calculationMode){n.calculationMode=n.calculationMode==='backward'?'forward':'backward';render();save();return;}
@@ -624,6 +661,7 @@ $('#nodes').addEventListener('click',e=>{
  if(button.dataset.openContainer){enterContainer(n.id);return;}
  if(button.dataset.ungroupContainer){const ids=FactoryContainers.ungroup(state,n.id,uid);selected=new Set(ids);render();save();return;}
  if(button.dataset.collapseNode){n.collapsed=!n.collapsed;render();save();return;}
+ if((button.dataset.addRow||button.dataset.removeRow||button.dataset.rowSettings)&&!nodeRecipeEditable(n))return;
  if(button.dataset.addRow){if(n.inputs.length+n.outputs.length>=100)return notifyError(uiText("Максимум 100 предметов на рецепт"));n[button.dataset.addRow].push(item('New item'));render();const input=nodeElement(n.id).querySelector(`.${button.dataset.addRow} .ingredient:last-of-type .ingredient-name`);input?.focus();input?.select();save();}
  if(button.dataset.removeRow){removeRow(n,button.dataset.removeRow);}
 });
@@ -793,13 +831,19 @@ $('#context-menu').hidden=true;
 function hideContextMenu(){$('#context-menu').hidden=true;}
 function expandedNodeElement(n){if(n.collapsed){n.collapsed=false;render();save();}return nodeElement(n.id);}
 function runContextCommand(index){const command=contextCommands[index];hideContextMenu();if(command)try{command.run();}catch(err){notifyError(err.message);}}
+function editWireItem(id){
+ const edge=state.edges.find(e=>e.id===id);if(!edge)return;const name=outputItemName(edge.from),key=FactoryLibrary.key(name);
+ const source=[...librarySets()].reverse().find(s=>s.enabled&&s.data.items.some(item=>FactoryLibrary.key(item.name)===key));
+ if(!source)return notifyError(uiText('Предмет отсутствует в подключённых библиотеках'));
+ if(source.id!==state.activeLibraryId)chooseLibrary(source.id);openMetadata({kind:'item',name});
+}
 function contextGroup(label,node,wire){
  const match=labels=>labels.some(raw=>label===uiText(raw)||label.startsWith(uiText(raw)+'…'));
- if(wire)return match(['Удалить связь'])?2:match(['Вместимость линии','Радиус углов'])?1:0;
+ if(wire)return match(['Удалить связь'])?2:match(['Вместимость линии','Радиус углов','Редактировать предмет'])?1:0;
  const groups=node?[
  ['Включить узел','Отключить узел','Включить выделенные','Отключить выделенные'],
  ['Открыть контейнер','Найти связанные порталы'],
- ['Подобрать машины','Перемещение предмета','Настроить доход','Переименовать','Изменить иконку','Изменить цвет','Изменить ID','Изменить операции','Редактировать надпись','Настройки надписи','Подсчёт с начала','Подсчёт с конца','Выбрать тип узла','Выбрать рецепт','Сохранить рецепт'],
+ ['Подобрать машины','Перемещение предмета','Настроить доход','Переименовать','Изменить иконку','Изменить цвет','Изменить ID','Изменить операции','Редактировать надпись','Настройки надписи','Подсчёт с начала','Подсчёт с конца','Выбрать тип узла','Выбрать рецепт','Сохранить рецепт','Сохранить тип узла','Редактировать узел','Закрепить узел'],
  ['Свернуть','Развернуть','Свернуть выделенные','Развернуть выделенные'],
  ['Создать копию · Q'],
  ['Группа узлов','Объединить выделенные в контейнер','Распаковать'],
@@ -815,7 +859,7 @@ window.addEventListener('contextmenu',e=>{if(cancelConnectionDrag()){e.preventDe
 function showContextMenu(e){
  if(cancelConnectionDrag()){e.preventDefault();return;}
  if(isEditable(e.target)&&!(e.target instanceof HTMLInputElement&&e.target.readOnly))return;e.preventDefault();if(drag)return;if(e.altKey||altDown){const h=e.target.closest('[data-point]'),w=e.target.closest('[data-edge]');if(h&&w){const edge=state.edges.find(x=>x.id===w.dataset.edge);edge?.points.splice(Number(h.dataset.point),1);drawWires();save();}return;}const p=worldPoint(e),commands=[],add=(label,run)=>commands.push({label,run}),node=state.nodes.find(n=>n.id===e.target.closest('[data-node]')?.dataset.node),wire=e.target.closest('[data-edge]');
- if(wire){const edge=state.edges.find(x=>x.id===wire.dataset.edge);if(!edge)return;selected.clear();selectedEdge=edge.id;updateSelection();const handle=e.target.closest('[data-point]'),radius=9/state.view.zoom,index=handle?Number(handle.dataset.point):(edge.points||[]).findIndex(point=>Math.hypot(point.x-p.x,point.y-p.y)<=radius);if(index>=0)add(uiText("Удалить точку"),()=>{edge.points.splice(index,1);drawWires();save();});else add(uiText("Добавить точку"),()=>{insertBend(edge,p);drawWires();save();});add(uiText('Вместимость линии…'),()=>openWireCapacity(edge.id));add(uiText('Радиус углов…'),()=>{openWireCapacity(edge.id);$('#wire-corner-radius').focus();});add(uiText("Удалить связь"),()=>{selectedEdge=edge.id;deleteEdge();});
+ if(wire){const edge=state.edges.find(x=>x.id===wire.dataset.edge);if(!edge)return;selected.clear();selectedEdge=edge.id;updateSelection();const handle=e.target.closest('[data-point]'),radius=9/state.view.zoom,index=handle?Number(handle.dataset.point):(edge.points||[]).findIndex(point=>Math.hypot(point.x-p.x,point.y-p.y)<=radius);if(index>=0)add(uiText("Удалить точку"),()=>{edge.points.splice(index,1);drawWires();save();});else add(uiText("Добавить точку"),()=>{insertBend(edge,p);drawWires();save();});add(uiText('Редактировать предмет…'),()=>editWireItem(edge.id));add(uiText('Вместимость линии…'),()=>openWireCapacity(edge.id));add(uiText('Радиус углов…'),()=>{openWireCapacity(edge.id);$('#wire-corner-radius').focus();});add(uiText("Удалить связь"),()=>{selectedEdge=edge.id;deleteEdge();});
  }else if(node){
   if(!selected.has(node.id))selectNodes([node.id]);add(node.disabled?uiText("Включить узел"):uiText("Отключить узел"),()=>toggleNodeDisabled(node.id));
   if(node.kind==='container'){add(uiText("Открыть контейнер"),()=>enterContainer(node.id));add(uiText("Распаковать"),()=>{selected=new Set(FactoryContainers.ungroup(state,node.id,uid));render();save();});}
@@ -825,9 +869,9 @@ function showContextMenu(e){
   const port=e.target.closest('[data-port]');if(port)add(uiText('Перемещение предмета'),()=>openPortTransport(node.id,port.dataset.port));if(!node.kind)add(uiText('Подобрать машины'),()=>fitMachineCount(node.id,e.shiftKey));
   if(node.kind==='passive')add(uiText('Настроить доход'),()=>openPassive(node.id));
   if(node.kind==='note'){add(uiText("Редактировать надпись"),()=>beginNoteEdit(node.id));add(uiText("Настройки надписи"),()=>openNoteSettings(node.id));}
-  if(!['portal','source','sink','counter','note','passive'].includes(node.kind))add(uiText("Переименовать"),()=>beginNameEdit(expandedNodeElement(node)?.querySelector('.node-name')));
+  if(nodeRecipeEditable(node)&&!['portal','source','sink','counter','note','passive'].includes(node.kind))add(uiText("Переименовать"),()=>beginNameEdit(expandedNodeElement(node)?.querySelector('.node-name')));
   if(node.kind==='preview')add(uiText("Изменить цвет"),()=>expandedNodeElement(node)?.querySelector('.node-color')?.click());
-  if(!['source','sink','portal','script','container','preview','splitter','collector','counter','note','passive'].includes(node.kind)){add(uiText("Изменить цвет"),()=>expandedNodeElement(node)?.querySelector('.node-color')?.click());add(node.calculationMode==='backward'?uiText("Подсчёт с начала"):uiText("Подсчёт с конца"),()=>{node.calculationMode=node.calculationMode==='backward'?'forward':'backward';render();save();});add(uiText("Выбрать тип узла…"),()=>openNodeType(node.id));if(compatibleRecipes(node).length)add(uiText("Выбрать рецепт…"),()=>{const select=expandedNodeElement(node)?.querySelector('.node-recipe-select');select?.focus();if(window.FactoryChoices)window.FactoryChoices.open(select);else try{select?.showPicker?.();}catch{}});add(uiText("Сохранить рецепт…"),()=>openRecipeSave(node.id));}
+  if(!['source','sink','portal','script','container','preview','splitter','collector','counter','note','passive'].includes(node.kind)){add(uiText("Изменить цвет"),()=>expandedNodeElement(node)?.querySelector('.node-color')?.click());add(node.calculationMode==='backward'?uiText("Подсчёт с начала"):uiText("Подсчёт с конца"),()=>{node.calculationMode=node.calculationMode==='backward'?'forward':'backward';render();save();});add(nodeRecipeEditable(node)?uiText('Сохранить тип узла…'):uiText('Выбрать тип узла…'),()=>openNodeType(node.id));if(compatibleRecipes(node).length)add(uiText("Выбрать рецепт…"),()=>{const select=expandedNodeElement(node)?.querySelector('.node-recipe-select');select?.focus();if(window.FactoryChoices)window.FactoryChoices.open(select);else try{select?.showPicker?.();}catch{}});if(nodeRecipeEditable(node))add(uiText("Сохранить рецепт…"),()=>openRecipeSave(node.id));add(nodeRecipeEditable(node)?uiText('Закрепить узел'):uiText('Редактировать узел'),()=>toggleNodeEditing(node.id));}
   if(!['source','sink','portal','script','splitter','collector','counter','note','passive'].includes(node.kind))add(node.collapsed?uiText("Развернуть"):uiText("Свернуть"),()=>{node.collapsed=!node.collapsed;render();save();});
   add(uiText("Создать копию · Q"),()=>takeCopy(node));if(selected.size>1){add(uiText("Объединить выделенные в контейнер"),()=>$('#group-container').onclick());const fold=state.nodes.filter(n=>selected.has(n.id)&&!['source','sink','portal','script','splitter','collector','counter','note','passive'].includes(n.kind));if(fold.length){add(uiText("Свернуть выделенные"),()=>{for(const n of fold)n.collapsed=true;render();save();});add(uiText("Развернуть выделенные"),()=>{for(const n of fold)n.collapsed=false;render();save();});}add(uiText("Отключить выделенные"),()=>{for(const n of state.nodes)if(selected.has(n.id))n.disabled=true;render();save();});add(uiText("Включить выделенные"),()=>{for(const n of state.nodes)if(selected.has(n.id))n.disabled=false;render();save();});add(uiText("Снять выделение"),()=>selectNodes([]));add(uiText("Удалить выделенные"),()=>deleteNodes(new Set(selected)));}else add(uiText("Удалить узел"),()=>deleteNodes(new Set([node.id])));
  }else{
@@ -1028,8 +1072,8 @@ function renderMachineSubtypes(){
 }
 function fillMachineTypeEditor(){updateItemSuggestions();const settings=FactoryLibrary.machineSettings(machineTypeDraft);$('#machine-type-name').value=machineTypeDraft.name;$('#machine-type-efficiency').value=settings.baseEfficiency;$('#machine-type-all').checked=settings.acceptAllRecipes;$('#machine-type-abstract').checked=!!machineTypeDraft.abstract;$('#machine-type-processes').value=settings.processTypes.join(', ');$('#machine-process-field').hidden=settings.acceptAllRecipes;$('#machine-type-save').textContent=uiText(machineTypeCreating?'Создать':'Сохранить настройки');renderMachineTypeIcon();renderMachineSubtypes();$('#machine-type-dialog').showModal();}
 function openMachineType(id){const type=state.library.nodeTypes.find(t=>t.id===id);if(!type)return;machineTypeEditId=id;machineTypeCreating=false;machineTypeCreateIntent=null;machineTypeDraft=structuredClone(type);machineTypeDraft.subtypes??=[];fillMachineTypeEditor();}
-function openNewMachineType(intent=null){machineTypeEditId=null;machineTypeCreating=true;machineTypeCreateIntent=intent;const recipe=intent?.recipeId?availableLibrary().recipes.find(r=>r.id===intent.recipeId):null;machineTypeDraft={name:'',baseEfficiency:100,abstract:false,acceptAllRecipes:!recipe,processTypes:recipe?FactoryLibrary.recipeTypes(recipe):[],subtypes:[]};fillMachineTypeEditor();$('#machine-type-name').focus();}
-function closeMachineTypeEditor(){const intent=machineTypeCreating?machineTypeCreateIntent:null;machineTypeCreateIntent=null;machineTypeDraft=null;machineTypeCreating=false;$('#machine-type-dialog').close();if(intent)openTypePicker(intent);}
+function openNewMachineType(intent=null){machineTypeEditId=null;machineTypeCreating=true;machineTypeCreateIntent=intent;const recipe=intent?.recipeId?availableLibrary().recipes.find(r=>r.id===intent.recipeId):null;machineTypeDraft={name:'',baseEfficiency:100,abstract:false,acceptAllRecipes:!recipe,processTypes:recipe?FactoryLibrary.recipeTypes(recipe):[],subtypes:[]};const node=intent?.mode==='draft-type'?state.nodes.find(n=>n.id===intent.nodeId):null;if(node){machineTypeDraft.name=node.name;machineTypeDraft.icon=libraryType(node.typeId)?.icon||node.icon;machineTypeDraft.baseEfficiency=node.baseEfficiency??100;machineTypeDraft.consumers=structuredClone(node.consumers||[]);machineTypeDraft.color=node.color;machineTypeDraft.acceptAllRecipes=node.acceptAllRecipes??true;machineTypeDraft.processTypes=node.processTypes||[];}fillMachineTypeEditor();$('#machine-type-name').focus();}
+function closeMachineTypeEditor(){const intent=machineTypeCreating?machineTypeCreateIntent:null;machineTypeCreateIntent=null;machineTypeDraft=null;machineTypeCreating=false;$('#machine-type-dialog').close();if(intent&&intent.mode!=='draft-type')openTypePicker(intent);}
 $('#machine-type-name').oninput=e=>{if(machineTypeDraft)machineTypeDraft.name=e.target.value;};
 $('#machine-type-icon').onclick=()=>openIconEditor({kind:'type-draft'});
 $('#machine-type-all').onchange=e=>{$('#machine-process-field').hidden=e.target.checked;};
@@ -1042,7 +1086,7 @@ $('#machine-type-form').onsubmit=e=>{e.preventDefault();try{
  if(machineTypeCreating&&state.library.nodeTypes.some(t=>FactoryLibrary.key(t.name)===FactoryLibrary.key(name)))throw Error(uiText('Тип узла с таким названием уже существует'));
  const recipe=intent?.recipeId?availableLibrary().recipes.find(r=>r.id===intent.recipeId):null;if(recipe&&!FactoryLibrary.canProcess({id:'new-type',...settings},recipe))throw Error(uiText('Узел не поддерживает тип обработки этого рецепта'));
  const type=machineTypeCreating?createType(name):state.library.nodeTypes.find(t=>t.id===machineTypeEditId);if(!type)throw Error(uiText('Тип узла не найден'));if(!machineTypeCreating)FactoryLibrary.renameType(state.library,projectNodes(),type.id,name);if(type.formulas)delete type.formulas.baseEfficiency;FactoryFormulas.preserve(machineTypeDraft,settings);Object.assign(type,settings,{subtypes,abstract:$('#machine-type-abstract').checked});if(icon)type.icon=icon;else delete type.icon;if(machineTypeDraft.color){type.color=machineTypeDraft.color;for(const n of FactoryContainers.allNodes(projectNodes()))if(canonicalTypeId(n.typeId)===canonicalTypeId(type.id))n.color=type.color;}if(intent)activeLibrary().enabled=true;
- libraryCatalogCache=[null,null];calculationSignature=null;machineTypeDraft=null;machineTypeCreating=false;machineTypeCreateIntent=null;$('#machine-type-dialog').close();render();renderLibrary();save();if(intent){openTypePicker(intent);chooseNodeType(canonicalTypeId(type.id));}
+ libraryCatalogCache=[null,null];calculationSignature=null;machineTypeDraft=null;machineTypeCreating=false;machineTypeCreateIntent=null;$('#machine-type-dialog').close();render();renderLibrary();save();if(intent?.mode==='draft-type'){const n=state.nodes.find(n=>n.id===intent.nodeId);if(n){if(type.abstract){openTypePicker({mode:'change',nodeId:n.id});chooseNodeType(canonicalTypeId(type.id));}else{assignType(n,type.id);n.editable=true;render();save();}}}else if(intent){openTypePicker(intent);chooseNodeType(canonicalTypeId(type.id));}
  }catch(error){notifyError(error.message);}};
 function placeLibraryRecipe(recipe,typeId){const n=FactoryLibrary.instantiate(recipe,uid,availableLibrary(),typeId);takeNewMachine(n);brush.recipeId=recipe.id;$('#library-panel').hidden=true;}
 function takeLibraryRecipe(id){const original=state.library.recipes.find(r=>r.id===id),recipe=original&&recipeForCurrentCatalog(original);if(!recipe)return notifyError(uiText('Включите библиотеку, чтобы использовать рецепт'));openTypePicker({mode:'recipe',recipeId:recipe.id});}
@@ -1059,33 +1103,46 @@ function rememberNodeType(type){if(!type)return;recentTypeNames=[type.name,...re
 function machineFromType(type,subtypeId){const variant=FactoryLibrary.subtype(type,subtypeId);if(subtypeId&&!variant)throw Error(uiText('Подтип не найден'));if(type.abstract&&!variant)throw Error(uiText('Для этого типа необходимо выбрать подтип'));return {id:uid(),typeId:type.sourceTypeId||type.id,name:FactoryLibrary.machineName(type,subtypeId),...(variant?{subtypeId:variant.id,subtypeName:variant.name}:{}),...(type.color?{color:type.color}:{}),...FactoryLibrary.machineSettings(type,subtypeId),seconds:1,machines:1,efficiency:100,x:0,y:0,collapsed:false,inputs:[],outputs:[]};}
 function pickerTypes(){const recipe=typePickerIntent?.recipeId?availableLibrary().recipes.find(r=>r.id===typePickerIntent.recipeId):null,rank=name=>{const index=recentTypeNames.findIndex(n=>FactoryLibrary.key(n)===FactoryLibrary.key(name));return index<0?1000:index;};return availableLibrary().nodeTypes.filter(type=>!recipe||FactoryLibrary.canProcess(type,recipe)).sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,globalThis.FactoryI18n?.language||'en'));}
 function renderTypePicker(){
- if(!typePickerIntent)return;const query=$('#node-type-search').value.trim().toLocaleLowerCase(),parent=typePickerIntent.typeId?libraryType(typePickerIntent.typeId):null;
+ if(!typePickerIntent)return;
+ if(typePickerIntent.phase==='recipe'){
+  const intent=typePickerIntent,type=libraryType(intent.chosenTypeId),query=$('#node-type-search').value.trim().toLocaleLowerCase();
+  $('#node-type-picker-title').textContent=uiText('Выберите рецепт');$('#node-type-back').hidden=false;$('#node-type-current').hidden=false;$('#node-type-current').textContent=type?.name||'';$('#node-type-create-footer').hidden=intent.mode==='change';
+  $('#node-type-search').placeholder=uiText('Поиск рецептов');$('#node-type-search').setAttribute('aria-label',uiText('Поиск рецептов'));
+  const recipes=availableLibrary().recipes.filter(r=>type&&FactoryLibrary.canProcess(type,r)&&(!intent.link||r[intent.link.side].some(row=>FactoryLibrary.key(row.item)===FactoryLibrary.key(intent.link.name)))&&(!query||r.name.toLocaleLowerCase().includes(query)));
+  $('#node-type-list').innerHTML=recipes.map(r=>'<button type="button" class="node-type-option" data-pick-node-recipe="'+esc(r.id)+'"><span class="node-type-option-icon">'+iconHTML(r.icon)+'</span><span class="node-type-option-text"><strong>'+esc(r.name)+'</strong><small>'+esc(FactoryLibrary.recipeTypes(r).join(', '))+'</small></span></button>').join('')||'<p class="metadata-note">'+uiText('Нет подходящих рецептов. Создайте рецепт в библиотеке или новый редактируемый узел.')+'</p>';
+  return;
+ }
+ $('#node-type-search').placeholder=uiText('Поиск типов узлов');$('#node-type-search').setAttribute('aria-label',uiText('Поиск типов узлов'));
+ const query=$('#node-type-search').value.trim().toLocaleLowerCase(),parent=typePickerIntent.typeId?libraryType(typePickerIntent.typeId):null;
  $('#node-type-picker-title').textContent=uiText(parent?'Выберите подтип':'Выберите тип узла');$('#node-type-back').hidden=!parent;$('#node-type-current').hidden=!parent;$('#node-type-current').textContent=parent?.name||'';$('#node-type-create-footer').hidden=!!parent||typePickerIntent.mode==='change';
  const rows=parent?[...(parent.abstract?[]:[{type:parent,variant:null}]),...(parent.subtypes||[]).map(variant=>({type:parent,variant}))]:pickerTypes().map(type=>({type,variant:undefined}));
  $('#node-type-list').innerHTML=rows.filter(({type,variant})=>((parent?(variant?.name||uiText('Базовый вариант')):type.name)+' '+(type.processTypes||[]).join(' ')).toLocaleLowerCase().includes(query)).map(({type,variant})=>{const name=parent?(variant?.name||uiText('Базовый вариант')):type.name,efficiency=variant?.baseEfficiency??type.baseEfficiency??100,icon=variant?.icon||type.icon,recent=!parent&&recentTypeNames.some(n=>FactoryLibrary.key(n)===FactoryLibrary.key(type.name));return '<button type="button" class="node-type-option" data-pick-node-type="'+esc(type.id)+'"'+(parent?' data-pick-subtype="'+esc(variant?.id||'')+'"':'')+'><span class="node-type-option-icon">'+(iconHTML(icon)||(typeof FactoryUIIcons!=='undefined'?FactoryUIIcons.html('box'):'◇'))+'</span><span class="node-type-option-text"><strong>'+esc(name)+'</strong><small>'+number(efficiency)+'% · '+esc(type.acceptAllRecipes?uiText('Любые рецепты'):(type.processTypes||[]).join(', ')||uiText('Нет типов обработки'))+'</small></span>'+(recent?'<span class="node-type-recent">'+uiText('Недавний')+'</span>':'')+'</button>';}).join('')||'<p class="metadata-note">'+uiText('Типы не найдены')+'</p>';
 }
 function openTypePicker(intent){typePickerIntent={...intent,projectId:state.projectId};$('#node-type-search').value='';renderTypePicker();if(!$('#node-type-dialog').open)$('#node-type-dialog').showModal();$('#node-type-search').focus();}
 function closeTypePicker(){typePickerIntent=null;$('#node-type-dialog').close();}
-function openNodeType(id){const n=state.nodes.find(n=>n.id===id);if(n&&!n.kind)openTypePicker({mode:'change',nodeId:id});}
+function openNodeType(id){const n=state.nodes.find(n=>n.id===id);if(!n||n.kind)return;if(nodeRecipeEditable(n))openNewMachineType({mode:'draft-type',nodeId:id,recipeId:n.recipeId});else openTypePicker({mode:'change',nodeId:id});}
 function chooseNodeType(id,subtypeId){
  try{const intent=typePickerIntent,type=libraryType(id);if(!intent||!type||intent.projectId!==state.projectId)return;if(subtypeId===undefined&&(type.abstract||type.subtypes?.length)){intent.typeId=type.id;$('#node-type-search').value='';renderTypePicker();return;}
- const variant=FactoryLibrary.subtype(type,subtypeId);if(subtypeId&&!variant)throw Error(uiText('Подтип не найден'));if(intent.mode==='change'){const n=state.nodes.find(n=>n.id===intent.nodeId);if(!n)return;assignType(n,type.sourceTypeId||type.id,variant?.id);render();save();}
+ const variant=FactoryLibrary.subtype(type,subtypeId);if(subtypeId&&!variant)throw Error(uiText('Подтип не найден'));
+ if(!intent.recipeId&&['canvas','type-brush','change','linked'].includes(intent.mode)){intent.phase='recipe';intent.chosenTypeId=type.id;intent.chosenSubtypeId=variant?.id;$('#node-type-search').value='';renderTypePicker();return;}
+ if(intent.mode==='change'){const n=state.nodes.find(n=>n.id===intent.nodeId);if(!n)return;assignType(n,type.sourceTypeId||type.id,variant?.id);if(intent.recipeId)switchRecipe(n.id,intent.recipeId);else{render();save();}}
  else if(intent.mode==='recipe'){const recipe=availableLibrary().recipes.find(r=>r.id===intent.recipeId);if(!recipe)throw Error(uiText('Рецепт больше недоступен'));takeNewMachine(FactoryLibrary.instantiate(recipe,uid,availableLibrary(),type.id,variant?.id));$('#library-panel').hidden=true;}
  else if(intent.mode==='type-brush'){const recipe=availableLibrary().recipes.find(r=>FactoryLibrary.canProcess(type,r));takeNewMachine(recipe?FactoryLibrary.instantiate(recipe,uid,availableLibrary(),type.id,variant?.id):machineFromType(type,variant?.id));$('#library-panel').hidden=true;}
  else if(intent.mode==='linked'){pendingLink=structuredClone(intent.link);if(createLinkedNode(intent.recipeId||null,null,type.id,variant?.id))rememberNodeType(type);}
- else{if(state.nodes.length>=500)throw Error(uiText('Максимум 500 узлов'));const n=machineFromType(type,variant?.id),point=intent.point||worldPoint(lastPointer);Object.assign(n,point.free?{x:point.x,y:point.y}:snapPoint(point));state.nodes.push(n);selected=new Set([n.id]);selectedEdge=null;nodeInspector=null;rememberNodeType(type);render();save();}
+ else{if(state.nodes.length>=500)throw Error(uiText('Максимум 500 узлов'));const recipe=availableLibrary().recipes.find(r=>r.id===intent.recipeId);if(!recipe)throw Error(uiText('Сначала выберите рецепт'));const n=FactoryLibrary.instantiate(recipe,uid,availableLibrary(),type.id,variant?.id);n.editable=false;const point=intent.point||worldPoint(lastPointer);Object.assign(n,point.free?{x:point.x,y:point.y}:snapPoint(point));state.nodes.push(n);selected=new Set([n.id]);selectedEdge=null;nodeInspector=null;rememberNodeType(type);render();save();}
  closeTypePicker();
  }catch(error){notifyError(error.message);}
 }
 $('#node-type-close').onclick=closeTypePicker;
 $('#node-type-search').oninput=renderTypePicker;
 $('#node-type-search').onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();$('#node-type-list').querySelector('button')?.focus();}};
-$('#node-type-back').onclick=()=>{if(typePickerIntent){delete typePickerIntent.typeId;$('#node-type-search').value='';renderTypePicker();}};
-$('#node-type-list').addEventListener('click',e=>{const button=e.target.closest('[data-pick-node-type]');if(button)chooseNodeType(button.dataset.pickNodeType,button.dataset.pickSubtype);});
-$('#node-type-create').onclick=()=>{const intent=typePickerIntent;if(!intent||intent.mode==='change')return;typePickerIntent=null;$('#node-type-dialog').close();openNewMachineType(intent);};
+$('#node-type-back').onclick=()=>{if(typePickerIntent){if(typePickerIntent.phase==='recipe'){delete typePickerIntent.phase;delete typePickerIntent.chosenTypeId;delete typePickerIntent.chosenSubtypeId;}else delete typePickerIntent.typeId;$('#node-type-search').value='';renderTypePicker();}};
+function chooseCreationRecipe(id){const intent=typePickerIntent;if(!intent||intent.phase!=='recipe')return;const typeId=intent.chosenTypeId,subtypeId=intent.chosenSubtypeId,recipe=availableLibrary().recipes.find(r=>r.id===id);if(!recipe||!FactoryLibrary.canProcess(libraryType(typeId),recipe))return;intent.recipeId=id;delete intent.phase;chooseNodeType(typeId,subtypeId||'');}
+ $('#node-type-list').addEventListener('click',e=>{const recipe=e.target.closest('[data-pick-node-recipe]');if(recipe){chooseCreationRecipe(recipe.dataset.pickNodeRecipe);return;}const button=e.target.closest('[data-pick-node-type]');if(button)chooseNodeType(button.dataset.pickNodeType,button.dataset.pickSubtype);});
+$('#node-type-create').onclick=()=>{const intent=typePickerIntent;if(!intent||intent.mode==='change')return;createDraftNode(intent);};
 function defaultRecipeName(n){return FactoryModel.visualRows(n,'outputs')[0]?.item?.trim()||n.recipeName||n.name;}
 function openRecipeSave(id){
- const n=state.nodes.find(n=>n.id===id);if(!n||n.kind)return;recipeSaveNodeId=id;$('#recipe-save-name').value=defaultRecipeName(n);$('#recipe-save-type').value=n.recipeProcessTypes?.join(', ')||n.processType||libraryType(n.typeId)?.processTypes?.[0]||'General';
+ const n=state.nodes.find(n=>n.id===id);if(!n||n.kind||!nodeRecipeEditable(n))return;recipeSaveNodeId=id;$('#recipe-save-name').value=defaultRecipeName(n);$('#recipe-save-type').value=n.recipeProcessTypes?.join(', ')||n.processType||libraryType(n.typeId)?.processTypes?.[0]||'General';
  $('#recipe-save-update').hidden=!state.library.recipes.some(r=>r.id===n.recipeId);$('#recipe-save-dialog').showModal();
 }
 $('#recipe-save-close').onclick=()=>$('#recipe-save-dialog').close();
@@ -1101,7 +1158,7 @@ function switchRecipe(id,recipeId){
  try{const oldPorts=new Set([...n.inputs,...n.outputs].map(row=>row.id)),mapping=FactoryLibrary.applyRecipe(n,r,uid);state.edges=state.edges.flatMap(edge=>{if((oldPorts.has(edge.from)&&!mapping.has(edge.from))||(oldPorts.has(edge.to)&&!mapping.has(edge.to)))return [];return [{...edge,from:mapping.get(edge.from)||edge.from,to:mapping.get(edge.to)||edge.to}];});connection=null;cleanupEdges();render();save();toast(uiText("Рецепт выбран: ")+r.name);}catch(err){notifyError(err.message);render();}
 }
 $('#nodes').addEventListener('change',e=>{const target=e.target.closest('[data-node-recipe]');if(target&&target.value)switchRecipe(target.dataset.nodeRecipe,target.value);});
-function takeType(id){const type=availableLibrary().nodeTypes.find(t=>t.id===canonicalTypeId(id));if(!type)return;if(type.abstract||type.subtypes?.length){openTypePicker({mode:'type-brush',typeId:type.id});return;}const recipe=availableLibrary().recipes.find(recipe=>FactoryLibrary.canProcess(type,recipe)),n=recipe?FactoryLibrary.instantiate(recipe,uid,availableLibrary(),type.id):{id:uid(),typeId:type.sourceTypeId||type.id,name:type.name,...(type.color?{color:type.color}:{}),...FactoryLibrary.machineSettings(type),seconds:1,machines:1,efficiency:100,x:0,y:0,inputs:[],outputs:[]};takeNewMachine(n);$('#library-panel').hidden=true;}
+function takeType(id){const type=availableLibrary().nodeTypes.find(t=>t.id===canonicalTypeId(id));if(!type)return;openTypePicker({mode:'type-brush'});chooseNodeType(type.id);$('#library-panel').hidden=true;}
 
 $('#add-preview').onclick=createPreview;
 $('#type-create').onsubmit=e=>{e.preventDefault();openNewMachineType();};
@@ -1115,6 +1172,7 @@ function syncMetadataAction(){
 const parseTags=value=>FactorySemantics.tags(value.split(',').map(s=>s.trim()).filter(Boolean));
 const jsonField=(id,label,value)=>`<label class="metadata-field">${label}<textarea id="${id}" rows="5" spellcheck="false">${esc(JSON.stringify(value||{},null,2))}</textarea></label>`;
 function removeRow(n,id){
+ if(!isRecipeDraft(n)&&!nodeRecipeEditable(n))return;
  for(const side of ['inputs','outputs']){const removed=n[side].findIndex(r=>r.id===id);if(removed>=0)n.resources=(n.resources||[]).flatMap(r=>{const basis=FactorySemantics.resourceBasis(n,r);return basis.side!==side?[{...r,...basis}]:basis.index===removed?[]:[{...r,...basis,index:basis.index>removed?basis.index-1:basis.index}];});}
  const index=n.inputs.findIndex(r=>r.id===id);for(const type of ['inputs','outputs'])n[type]=n[type].filter(r=>r.id!==id);
  if(index>=0)for(const r of n.outputs)if(r.action==='modify'){if(r.sourceInput===index){r.action='create';delete r.sourceInput;}else if(r.sourceInput>index)r.sourceInput--;}
@@ -1126,6 +1184,7 @@ function itemAppearanceFields(item){
  return uiText('<fieldset class="item-appearance-fields"><legend>Оформление предмета</legend><label class="metadata-field">Тип обводки<select id="meta-border-style">{0}</select></label><label class="metadata-field">Цвет обводки<input id="meta-border-color" type="color" value="{1}"></label><label class="metadata-field">Толщина связи<input id="meta-line-width" type="number" min="0.5" max="12" step="any" value="{2}" required></label><label class="metadata-field">Тип связи<select id="meta-line-style">{3}</select></label><label class="metadata-field">Толщина обводки<input id="meta-border-width" type="number" min="0" max="12" step="any" value="{4}" required></label><label class="metadata-field">Радиус углов<input id="meta-corner-radius" type="number" min="0" max="1000" step="any" value="{5}" required></label></fieldset>',[options(a.borderStyle,[['none','Без обводки'],['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки']]),a.borderColor,a.lineWidth,options(a.lineStyle,[['solid','Сплошная'],['dashed','Пунктир'],['dotted','Точки'],['dash-dot','Штрихпунктир'],['flow','Поток']]),a.borderWidth,a.cornerRadius]);
 }
 function openMetadata(target){
+ if(target.kind==='row'){const n=editingNode(target.nodeId);if(n&&!isRecipeDraft(n)&&!nodeRecipeEditable(n))return;}
  metadataState=target;const fields=$('#metadata-fields');$('#metadata-delete').hidden=target.kind==='item';
  if(target.kind==='item'){
   const item=state.library.items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(target.name));if(!item)return;
@@ -1220,6 +1279,7 @@ function renderLibraryContent(){
 }
 function saveRecipe(n,options={}){
  try{
+  if(!nodeRecipeEditable(n))return;
   if(['preview','portal','container','source','sink','script','splitter','collector','counter','note','passive'].includes(n.kind))return notifyError(uiText("Этот узел не является производственной машиной"));
 
   activeLibrary().enabled=true;libraryCatalogCache=[null,null];
