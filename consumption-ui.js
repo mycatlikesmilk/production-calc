@@ -25,7 +25,7 @@ document.querySelector('#consumer-rows').addEventListener('click',e=>{const b=e.
 document.querySelector('#consumer-rows').addEventListener('input',e=>{
  const t=e.target,i=t.dataset.consumerIndex;if(i===undefined)return;const c=consumerEditor.rows[Number(i)],field=t.dataset.consumerField;
  if(field==='rate'){c.rate=Number(t.value)*(FactoryConsumption.units[t.dataset.unit]|| (t.dataset.unit==='m'?1/60:1));}
- else if(field==='fuelCategories')c.fuelCategories=t.value.split(',').map(s=>s.trim()).filter(Boolean);
+ else if(field==='fuelCategories')c.fuelCategories=t.value.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean);
  else if(field==='kind'){c.kind=t.value;if(c.kind==='fuel'){c.name='Fuel';c.fuelCategories=[];}delete c.unit;renderConsumers();}
  else if(field==='unit'){c.unit=FactoryConsumption.units[t.value]?'J':undefined;const input=document.querySelector('#consumer-rows').querySelector('[data-consumer-index="'+i+'"][data-consumer-field="rate"]');c.rate=Number(input.value)*(FactoryConsumption.units[t.value]||(t.value==='m'?1/60:1));input.dataset.unit=t.value;}
  else c[field]=t.value;
@@ -35,7 +35,7 @@ function fuelFields(item){
  const value=item.fuel?.energy||1,unit=value>=1e9?'GJ':value>=1e6?'MJ':value>=1e3?'kJ':'J';
  return '<fieldset class="fuel-fields"><legend>'+uiText('Топливо')+'</legend><label class="machine-any"><input id="meta-fuel-enabled" type="checkbox" '+(item.fuel?'checked':'')+'>'+uiText('Можно использовать как топливо')+'</label><div id="meta-fuel-settings" '+(item.fuel?'':'hidden')+'><label class="metadata-field">'+uiText('Энергия за штуку')+'<span class="consumer-rate-fields"><input id="meta-fuel-energy" type="number" min="0" step="any" value="'+value/FactoryConsumption.units[unit]+'"><select id="meta-fuel-unit">'+consumptionUnitOptions(true,unit)+'</select></span></label><label class="metadata-field">'+uiText('Категории топлива')+'<input id="meta-fuel-categories" value="'+esc((item.fuel?.categories||['General']).join(', '))+'" list="fuel-category-suggestions" data-multiple-tokens maxlength="8198"></label></div></fieldset>';
 }
-function readItemFuel(){if(!document.querySelector('#meta-fuel-enabled')?.checked)return undefined;return FactoryConsumption.fuel({energy:Number(document.querySelector('#meta-fuel-energy').value)*FactoryConsumption.units[document.querySelector('#meta-fuel-unit').value],categories:document.querySelector('#meta-fuel-categories').value.split(',').map(s=>s.trim()).filter(Boolean)});}
+function readItemFuel(){if(!document.querySelector('#meta-fuel-enabled')?.checked)return undefined;return FactoryConsumption.fuel({energy:Number(document.querySelector('#meta-fuel-energy').value)*FactoryConsumption.units[document.querySelector('#meta-fuel-unit').value],categories:document.querySelector('#meta-fuel-categories').value.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean)});}
 document.querySelector('#metadata-fields').addEventListener('change',e=>{if(e.target.id==='meta-fuel-enabled')document.querySelector('#meta-fuel-settings').hidden=!e.target.checked;});
 function operationIngredientHTML(r){
  const title=r.fuelConsumer?uiText('Топливо'):uiText('Рабочее потребление'),power=r.fuelConsumer?resourceFormat(r.fuelConsumer.power,'J'):fmt(r.operationRate)+' /'+unit();

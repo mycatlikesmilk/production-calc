@@ -25,7 +25,13 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  }
 
  function highlight(index){active=index;for(const [i,button] of [...popup.children].entries()){button.classList.toggle('choice-active',i===active);button.setAttribute('aria-selected',String(i===active));}if(active>=0){const button=popup.children[active];owner.setAttribute('aria-activedescendant',button.id);button.scrollIntoView({block:'nearest'});}else owner.removeAttribute('aria-activedescendant');}
- function choose(index){const field=owner,option=choices[index];if(!field||!option)return;const value=tokenPrefix(field)+option.value,changed=field.value!==value;field.value=value;close();field.focus({preventScroll:true});if(changed){field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}close();}
+ function choose(index){
+  const field=owner,option=choices[index];if(!field||!option)return;
+  const multiple=!isSelect(field)&&field.dataset.multipleTokens!==undefined,value=tokenPrefix(field)+option.value+(multiple?'; ':''),changed=field.value!==value;
+  field.value=value;close();field.focus({preventScroll:true});if(multiple)field.setSelectionRange?.(value.length,value.length);
+  if(changed){field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}
+  if(multiple&&field.isConnected!==false)open(field);else close();
+ }
  function open(field){
   if(!field||field.disabled||field.readOnly)return;close();choices=options(field);if(!choices.length)return;
   owner=field;popup=document.createElement('div');popup.className='choice-popup';popup.id='choice-popup-'+(++serial);popup.setAttribute('role','listbox');popup.setAttribute('aria-label',field.getAttribute('aria-label')||uiText("Выбор значения"));
