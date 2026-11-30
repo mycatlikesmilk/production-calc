@@ -14,7 +14,7 @@ dialog{max-width:400px;border:1px solid var(--border);background:var(--panel);co
 
 /* Geometry: 24px cells. Header 48, settings 48, section labels 24,
    each ingredient 96, add actions 24 and footer 24. Borders never shift ports. */
-.node{display:flex;flex-direction:column;border:0;outline:1px solid var(--border);outline-offset:-1px}
+.node{display:flex;flex-direction:column;border:0;outline:1px solid var(--border);outline-offset:-1px;isolation:isolate}
 .node.selected,.node.selected.hovered{outline-color:var(--accent)}.node.hovered{outline-color:var(--wire)}
 .node-head{height:48px;flex-shrink:0;padding:0 12px;min-width:0}
 .node-title-area{flex:1;min-width:0;display:block;cursor:grab}
