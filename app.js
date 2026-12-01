@@ -334,7 +334,7 @@ function nodeModeHTML(n,html){
  if(n.collapsed)return html;
  if(html.includes('<span class="node-controls">'))html=html.replace('<span class="node-controls">','<span class="node-controls">'+button);
  else html=html.replace('<div class="node-head">','<div class="node-head">'+button);
- if(editable)return html.replace(/(<button[^>]*data-change-type="[^"]*"[^>]*title=")[^"]*/,(_,prefix)=>prefix+esc(uiText('Сохранить новый тип узла')));
+ if(editable)return html.replace(/(<button[^>]*data-change-type="[^"]*"[^>]*title=")[^"]*/,(_,prefix)=>prefix+esc(uiText('Выбрать или сохранить тип узла')));
  html=html.replace(/<button\b[^>]*data-(?:save-recipe|add-row|remove-row|row-settings)="[^"]*"[^>]*>[\s\S]*?<\/button>/g,'');
  html=html.replace(/<input\b[^>]*>/g,tag=>/data-field="(?:name|item|amount|seconds)"/.test(tag)?tag.replace(/\sreadonly\b/g,'').replace(/>$/,' readonly aria-readonly="true">'):tag);
  return html.replaceAll(uiText('Перетащить узел · двойной клик — изменить название'),uiText('Перетащить узел'));
@@ -871,7 +871,7 @@ function showContextMenu(e){
   if(node.kind==='note'){add(uiText("Редактировать надпись"),()=>beginNoteEdit(node.id));add(uiText("Настройки надписи"),()=>openNoteSettings(node.id));}
   if(nodeRecipeEditable(node)&&!['portal','source','sink','counter','note','passive'].includes(node.kind))add(uiText("Переименовать"),()=>beginNameEdit(expandedNodeElement(node)?.querySelector('.node-name')));
   if(node.kind==='preview')add(uiText("Изменить цвет"),()=>expandedNodeElement(node)?.querySelector('.node-color')?.click());
-  if(!['source','sink','portal','script','container','preview','splitter','collector','counter','note','passive'].includes(node.kind)){add(uiText("Изменить цвет"),()=>expandedNodeElement(node)?.querySelector('.node-color')?.click());add(node.calculationMode==='backward'?uiText("Подсчёт с начала"):uiText("Подсчёт с конца"),()=>{node.calculationMode=node.calculationMode==='backward'?'forward':'backward';render();save();});add(nodeRecipeEditable(node)?uiText('Сохранить тип узла…'):uiText('Выбрать тип узла…'),()=>openNodeType(node.id));if(compatibleRecipes(node).length)add(uiText("Выбрать рецепт…"),()=>{const select=expandedNodeElement(node)?.querySelector('.node-recipe-select');select?.focus();if(window.FactoryChoices)window.FactoryChoices.open(select);else try{select?.showPicker?.();}catch{}});if(nodeRecipeEditable(node))add(uiText("Сохранить рецепт…"),()=>openRecipeSave(node.id));add(nodeRecipeEditable(node)?uiText('Закрепить узел'):uiText('Редактировать узел'),()=>toggleNodeEditing(node.id));}
+  if(!['source','sink','portal','script','container','preview','splitter','collector','counter','note','passive'].includes(node.kind)){add(uiText("Изменить цвет"),()=>expandedNodeElement(node)?.querySelector('.node-color')?.click());add(node.calculationMode==='backward'?uiText("Подсчёт с начала"):uiText("Подсчёт с конца"),()=>{node.calculationMode=node.calculationMode==='backward'?'forward':'backward';render();save();});add(uiText('Выбрать тип узла…'),()=>openNodeType(node.id));if(compatibleRecipes(node).length)add(uiText("Выбрать рецепт…"),()=>{const select=expandedNodeElement(node)?.querySelector('.node-recipe-select');select?.focus();if(window.FactoryChoices)window.FactoryChoices.open(select);else try{select?.showPicker?.();}catch{}});if(nodeRecipeEditable(node))add(uiText("Сохранить рецепт…"),()=>openRecipeSave(node.id));add(nodeRecipeEditable(node)?uiText('Закрепить узел'):uiText('Редактировать узел'),()=>toggleNodeEditing(node.id));}
   if(!['source','sink','portal','script','splitter','collector','counter','note','passive'].includes(node.kind))add(node.collapsed?uiText("Развернуть"):uiText("Свернуть"),()=>{node.collapsed=!node.collapsed;render();save();});
   add(uiText("Создать копию · Q"),()=>takeCopy(node));if(selected.size>1){add(uiText("Объединить выделенные в контейнер"),()=>$('#group-container').onclick());const fold=state.nodes.filter(n=>selected.has(n.id)&&!['source','sink','portal','script','splitter','collector','counter','note','passive'].includes(n.kind));if(fold.length){add(uiText("Свернуть выделенные"),()=>{for(const n of fold)n.collapsed=true;render();save();});add(uiText("Развернуть выделенные"),()=>{for(const n of fold)n.collapsed=false;render();save();});}add(uiText("Отключить выделенные"),()=>{for(const n of state.nodes)if(selected.has(n.id))n.disabled=true;render();save();});add(uiText("Включить выделенные"),()=>{for(const n of state.nodes)if(selected.has(n.id))n.disabled=false;render();save();});add(uiText("Снять выделение"),()=>selectNodes([]));add(uiText("Удалить выделенные"),()=>deleteNodes(new Set(selected)));}else add(uiText("Удалить узел"),()=>deleteNodes(new Set([node.id])));
  }else{
@@ -1102,44 +1102,77 @@ function assignType(n,id,subtypeId){
 function rememberNodeType(type){if(!type)return;recentTypeNames=[type.name,...recentTypeNames.filter(name=>FactoryLibrary.key(name)!==FactoryLibrary.key(type.name))].slice(0,5);try{if(!window.FactoryOnboarding?.active)localStorage.setItem('potok-recent-node-types',JSON.stringify(recentTypeNames));}catch{}}
 function machineFromType(type,subtypeId){const variant=FactoryLibrary.subtype(type,subtypeId);if(subtypeId&&!variant)throw Error(uiText('Подтип не найден'));if(type.abstract&&!variant)throw Error(uiText('Для этого типа необходимо выбрать подтип'));return {id:uid(),typeId:type.sourceTypeId||type.id,name:FactoryLibrary.machineName(type,subtypeId),...(variant?{subtypeId:variant.id,subtypeName:variant.name}:{}),...(type.color?{color:type.color}:{}),...FactoryLibrary.machineSettings(type,subtypeId),seconds:1,machines:1,efficiency:100,x:0,y:0,collapsed:false,inputs:[],outputs:[]};}
 function pickerTypes(){const recipe=typePickerIntent?.recipeId?availableLibrary().recipes.find(r=>r.id===typePickerIntent.recipeId):null,rank=name=>{const index=recentTypeNames.findIndex(n=>FactoryLibrary.key(n)===FactoryLibrary.key(name));return index<0?1000:index;};return availableLibrary().nodeTypes.filter(type=>!recipe||FactoryLibrary.canProcess(type,recipe)).sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,globalThis.FactoryI18n?.language||'en'));}
+function pickerTypeValue(typeId,subtypeId){return JSON.stringify([canonicalTypeId(typeId),subtypeId||null]);}
+function pickerRecipes(intent,type){return availableLibrary().recipes.filter(r=>(!type||FactoryLibrary.canProcess(type,r))&&(!intent.link||r[intent.link.side].some(row=>FactoryLibrary.key(row.item)===FactoryLibrary.key(intent.link.name))));}
 function renderTypePicker(){
- if(!typePickerIntent)return;
- if(typePickerIntent.phase==='recipe'){
-  const intent=typePickerIntent,type=libraryType(intent.chosenTypeId),query=$('#node-type-search').value.trim().toLocaleLowerCase();
-  $('#node-type-picker-title').textContent=uiText('Выберите рецепт');$('#node-type-back').hidden=false;$('#node-type-current').hidden=false;$('#node-type-current').textContent=type?.name||'';$('#node-type-create-footer').hidden=intent.mode==='change';
-  $('#node-type-search').placeholder=uiText('Поиск рецептов');$('#node-type-search').setAttribute('aria-label',uiText('Поиск рецептов'));
-  const recipes=availableLibrary().recipes.filter(r=>type&&FactoryLibrary.canProcess(type,r)&&(!intent.link||r[intent.link.side].some(row=>FactoryLibrary.key(row.item)===FactoryLibrary.key(intent.link.name)))&&(!query||r.name.toLocaleLowerCase().includes(query)));
-  $('#node-type-list').innerHTML=recipes.map(r=>'<button type="button" class="node-type-option" data-pick-node-recipe="'+esc(r.id)+'"><span class="node-type-option-icon">'+iconHTML(r.icon)+'</span><span class="node-type-option-text"><strong>'+esc(r.name)+'</strong><small>'+esc(FactoryLibrary.recipeTypes(r).join(', '))+'</small></span></button>').join('')||'<p class="metadata-note">'+uiText('Нет подходящих рецептов. Создайте рецепт в библиотеке или новый редактируемый узел.')+'</p>';
-  return;
+ const intent=typePickerIntent;if(!intent)return;const change=intent.mode==='change',n=change?state.nodes.find(n=>n.id===intent.nodeId):null;
+ const types=pickerTypes(),type=intent.chosenTypeId?libraryType(intent.chosenTypeId):null;
+ const options=[];
+ for(const t of types){
+  if(!t.abstract)options.push({type:t,variant:null,label:t.name,icon:t.icon});
+  for(const variant of t.subtypes||[])options.push({type:t,variant,label:t.name+' · '+variant.name,icon:variant.icon||t.icon});
  }
- $('#node-type-search').placeholder=uiText('Поиск типов узлов');$('#node-type-search').setAttribute('aria-label',uiText('Поиск типов узлов'));
- const query=$('#node-type-search').value.trim().toLocaleLowerCase(),parent=typePickerIntent.typeId?libraryType(typePickerIntent.typeId):null;
- $('#node-type-picker-title').textContent=uiText(parent?'Выберите подтип':'Выберите тип узла');$('#node-type-back').hidden=!parent;$('#node-type-current').hidden=!parent;$('#node-type-current').textContent=parent?.name||'';$('#node-type-create-footer').hidden=!!parent||typePickerIntent.mode==='change';
- const rows=parent?[...(parent.abstract?[]:[{type:parent,variant:null}]),...(parent.subtypes||[]).map(variant=>({type:parent,variant}))]:pickerTypes().map(type=>({type,variant:undefined}));
- $('#node-type-list').innerHTML=rows.filter(({type,variant})=>((parent?(variant?.name||uiText('Базовый вариант')):type.name)+' '+(type.processTypes||[]).join(' ')).toLocaleLowerCase().includes(query)).map(({type,variant})=>{const name=parent?(variant?.name||uiText('Базовый вариант')):type.name,efficiency=variant?.baseEfficiency??type.baseEfficiency??100,icon=variant?.icon||type.icon,recent=!parent&&recentTypeNames.some(n=>FactoryLibrary.key(n)===FactoryLibrary.key(type.name));return '<button type="button" class="node-type-option" data-pick-node-type="'+esc(type.id)+'"'+(parent?' data-pick-subtype="'+esc(variant?.id||'')+'"':'')+'><span class="node-type-option-icon">'+(iconHTML(icon)||(typeof FactoryUIIcons!=='undefined'?FactoryUIIcons.html('box'):'◇'))+'</span><span class="node-type-option-text"><strong>'+esc(name)+'</strong><small>'+number(efficiency)+'% · '+esc(type.acceptAllRecipes?uiText('Любые рецепты'):(type.processTypes||[]).join(', ')||uiText('Нет типов обработки'))+'</small></span>'+(recent?'<span class="node-type-recent">'+uiText('Недавний')+'</span>':'')+'</button>';}).join('')||'<p class="metadata-note">'+uiText('Типы не найдены')+'</p>';
+ $('#node-type-picker-title').textContent=uiText(change?'Тип узла':'Новый узел');
+ const typeSelect=$('#node-picker-type');
+ typeSelect.innerHTML='<option value="">'+esc(uiText(change?'Выберите тип узла':'Новый тип узла'))+'</option>'+options.map(o=>'<option value="'+esc(pickerTypeValue(o.type.id,o.variant?.id))+'" '+optionIcon(o.icon)+'>'+esc(o.label)+'</option>').join('');
+ typeSelect.value=type?pickerTypeValue(type.id,intent.chosenSubtypeId):'';
+ const recipes=pickerRecipes(intent,type);if(intent.chosenRecipeId&&!recipes.some(r=>r.id===intent.chosenRecipeId))intent.chosenRecipeId=null;
+ const recipeSelect=$('#node-picker-recipe');
+ recipeSelect.innerHTML='<option value="">'+esc(uiText('Новый рецепт'))+'</option>'+recipes.map(r=>'<option value="'+esc(r.id)+'" '+optionIcon(r.icon)+'>'+esc(r.name)+'</option>').join('');
+ recipeSelect.value=intent.chosenRecipeId||'';recipeSelect.disabled=change;$('#node-picker-recipe-field').hidden=change;
+ $('#node-picker-hint').textContent=uiText(change?'Выбор типа сохраняет ингредиенты и цикл. Рецепт выбирать не нужно.':'Можно выбрать готовые тип и рецепт или оставить новый вариант и продолжить редактирование на канвасе.');
+ const submit=$('#node-picker-confirm'),label=uiText(change?'Применить тип':'Новый узел');submit.textContent=label;submit.disabled=change&&!type;
+ $('#node-picker-save-type').hidden=!change||!n||!nodeRecipeEditable(n);
 }
-function openTypePicker(intent){typePickerIntent={...intent,projectId:state.projectId};$('#node-type-search').value='';renderTypePicker();if(!$('#node-type-dialog').open)$('#node-type-dialog').showModal();$('#node-type-search').focus();}
-function closeTypePicker(){typePickerIntent=null;$('#node-type-dialog').close();}
-function openNodeType(id){const n=state.nodes.find(n=>n.id===id);if(!n||n.kind)return;if(nodeRecipeEditable(n))openNewMachineType({mode:'draft-type',nodeId:id,recipeId:n.recipeId});else openTypePicker({mode:'change',nodeId:id});}
+function openTypePicker(intent){
+ typePickerIntent={...intent,projectId:state.projectId,chosenTypeId:null,chosenSubtypeId:null,chosenRecipeId:intent.recipeId||null};
+ if(intent.mode==='change'){const n=state.nodes.find(n=>n.id===intent.nodeId);if(n){typePickerIntent.chosenTypeId=canonicalTypeId(n.typeId);typePickerIntent.chosenSubtypeId=n.subtypeId||null;}}
+ renderTypePicker();if(!$('#node-type-dialog').open)$('#node-type-dialog').showModal();$('#node-picker-type').focus();
+}
+function closeTypePicker(){window.FactoryChoices?.close();typePickerIntent=null;$('#node-type-dialog').close();}
+function openNodeType(id){const n=state.nodes.find(n=>n.id===id);if(n&&!n.kind)openTypePicker({mode:'change',nodeId:id});}
 function chooseNodeType(id,subtypeId){
- try{const intent=typePickerIntent,type=libraryType(id);if(!intent||!type||intent.projectId!==state.projectId)return;if(subtypeId===undefined&&(type.abstract||type.subtypes?.length)){intent.typeId=type.id;$('#node-type-search').value='';renderTypePicker();return;}
- const variant=FactoryLibrary.subtype(type,subtypeId);if(subtypeId&&!variant)throw Error(uiText('Подтип не найден'));
- if(!intent.recipeId&&['canvas','type-brush','change','linked'].includes(intent.mode)){intent.phase='recipe';intent.chosenTypeId=type.id;intent.chosenSubtypeId=variant?.id;$('#node-type-search').value='';renderTypePicker();return;}
- if(intent.mode==='change'){const n=state.nodes.find(n=>n.id===intent.nodeId);if(!n)return;assignType(n,type.sourceTypeId||type.id,variant?.id);if(intent.recipeId)switchRecipe(n.id,intent.recipeId);else{render();save();}}
- else if(intent.mode==='recipe'){const recipe=availableLibrary().recipes.find(r=>r.id===intent.recipeId);if(!recipe)throw Error(uiText('Рецепт больше недоступен'));takeNewMachine(FactoryLibrary.instantiate(recipe,uid,availableLibrary(),type.id,variant?.id));$('#library-panel').hidden=true;}
- else if(intent.mode==='type-brush'){const recipe=availableLibrary().recipes.find(r=>FactoryLibrary.canProcess(type,r));takeNewMachine(recipe?FactoryLibrary.instantiate(recipe,uid,availableLibrary(),type.id,variant?.id):machineFromType(type,variant?.id));$('#library-panel').hidden=true;}
- else if(intent.mode==='linked'){pendingLink=structuredClone(intent.link);if(createLinkedNode(intent.recipeId||null,null,type.id,variant?.id))rememberNodeType(type);}
- else{if(state.nodes.length>=500)throw Error(uiText('Максимум 500 узлов'));const recipe=availableLibrary().recipes.find(r=>r.id===intent.recipeId);if(!recipe)throw Error(uiText('Сначала выберите рецепт'));const n=FactoryLibrary.instantiate(recipe,uid,availableLibrary(),type.id,variant?.id);n.editable=false;const point=intent.point||worldPoint(lastPointer);Object.assign(n,point.free?{x:point.x,y:point.y}:snapPoint(point));state.nodes.push(n);selected=new Set([n.id]);selectedEdge=null;nodeInspector=null;rememberNodeType(type);render();save();}
- closeTypePicker();
+ const intent=typePickerIntent,type=libraryType(id);if(!intent||!type||intent.projectId!==state.projectId)return;
+ let variant=subtypeId?FactoryLibrary.subtype(type,subtypeId):null;
+ if(subtypeId&&!variant)return notifyError(uiText('Подтип не найден'));
+ if(type.abstract&&!variant)variant=type.subtypes?.[0]||null;
+ if(type.abstract&&!variant)return notifyError(uiText('Для этого типа необходимо выбрать подтип'));
+ intent.chosenTypeId=type.id;intent.chosenSubtypeId=variant?.id||null;renderTypePicker();
+}
+function chooseCreationRecipe(id){const intent=typePickerIntent;if(!intent||intent.mode==='change')return;const type=intent.chosenTypeId?libraryType(intent.chosenTypeId):null;if(id&&!pickerRecipes(intent,type).some(r=>r.id===id))return;intent.chosenRecipeId=id||null;renderTypePicker();}
+function confirmTypePicker(){
+ const intent=typePickerIntent;if(!intent||intent.projectId!==state.projectId)return;
+ try{
+  const type=intent.chosenTypeId?libraryType(intent.chosenTypeId):null,variant=intent.chosenSubtypeId?FactoryLibrary.subtype(type,intent.chosenSubtypeId):null;
+  if(intent.chosenTypeId&&!type)throw Error(uiText('Тип узла не найден'));
+  if(type?.abstract&&!variant)throw Error(uiText('Для этого типа необходимо выбрать подтип'));
+  if(intent.mode==='change'){
+   const n=state.nodes.find(n=>n.id===intent.nodeId);if(!n||!type)return;
+   const editable=nodeRecipeEditable(n);assignType(n,type.sourceTypeId||type.id,variant?.id);
+   n.editable=editable||!n.recipeId;closeTypePicker();render();save();return;
+  }
+  const recipe=intent.chosenRecipeId?pickerRecipes(intent,type).find(r=>r.id===intent.chosenRecipeId):null;
+  if(intent.chosenRecipeId&&!recipe)throw Error(uiText('Рецепт больше недоступен'));
+  if(!type){createDraftNode({...intent,recipeId:recipe?.id});return;}
+  if(intent.mode==='linked'){
+   pendingLink=structuredClone(intent.link);if(createLinkedNode(recipe?.id||null,null,type.id,variant?.id)){rememberNodeType(type);closeTypePicker();}return;
+  }
+  if(state.nodes.length>=500)throw Error(uiText('Максимум 500 узлов'));
+  const n=recipe?FactoryLibrary.instantiate(recipe,uid,availableLibrary(),type.id,variant?.id):machineFromType(type,variant?.id);n.editable=!recipe;
+  if(intent.mode==='recipe'||intent.mode==='type-brush'){closeTypePicker();takeNewMachine(n);$('#library-panel').hidden=true;return;}
+  const point=intent.point||worldPoint(lastPointer);Object.assign(n,point.free?{x:point.x,y:point.y}:snapPoint(point));
+  state.nodes.push(n);selected=new Set([n.id]);selectedEdge=null;nodeInspector=null;rememberNodeType(type);closeTypePicker();render();save();
  }catch(error){notifyError(error.message);}
 }
 $('#node-type-close').onclick=closeTypePicker;
-$('#node-type-search').oninput=renderTypePicker;
-$('#node-type-search').onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();$('#node-type-list').querySelector('button')?.focus();}};
-$('#node-type-back').onclick=()=>{if(typePickerIntent){if(typePickerIntent.phase==='recipe'){delete typePickerIntent.phase;delete typePickerIntent.chosenTypeId;delete typePickerIntent.chosenSubtypeId;}else delete typePickerIntent.typeId;$('#node-type-search').value='';renderTypePicker();}};
-function chooseCreationRecipe(id){const intent=typePickerIntent;if(!intent||intent.phase!=='recipe')return;const typeId=intent.chosenTypeId,subtypeId=intent.chosenSubtypeId,recipe=availableLibrary().recipes.find(r=>r.id===id);if(!recipe||!FactoryLibrary.canProcess(libraryType(typeId),recipe))return;intent.recipeId=id;delete intent.phase;chooseNodeType(typeId,subtypeId||'');}
- $('#node-type-list').addEventListener('click',e=>{const recipe=e.target.closest('[data-pick-node-recipe]');if(recipe){chooseCreationRecipe(recipe.dataset.pickNodeRecipe);return;}const button=e.target.closest('[data-pick-node-type]');if(button)chooseNodeType(button.dataset.pickNodeType,button.dataset.pickSubtype);});
-$('#node-type-create').onclick=()=>{const intent=typePickerIntent;if(!intent||intent.mode==='change')return;createDraftNode(intent);};
+$('#node-picker-type').onchange=e=>{
+ const intent=typePickerIntent;if(!intent)return;window.FactoryChoices?.close();
+ if(!e.target.value){intent.chosenTypeId=null;intent.chosenSubtypeId=null;renderTypePicker();return;}
+ try{const [id,variant]=JSON.parse(e.target.value);chooseNodeType(id,variant);}catch(error){notifyError(error.message);}
+};
+$('#node-picker-recipe').onchange=e=>chooseCreationRecipe(e.target.value);
+$('#node-picker-form').onsubmit=e=>{e.preventDefault();confirmTypePicker();};
+$('#node-picker-save-type').onclick=()=>{const intent=typePickerIntent,n=intent?.mode==='change'?state.nodes.find(n=>n.id===intent.nodeId):null;if(!n||!nodeRecipeEditable(n))return;closeTypePicker();openNewMachineType({mode:'draft-type',nodeId:n.id,recipeId:n.recipeId});};
 function defaultRecipeName(n){return FactoryModel.visualRows(n,'outputs')[0]?.item?.trim()||n.recipeName||n.name;}
 function openRecipeSave(id){
  const n=state.nodes.find(n=>n.id===id);if(!n||n.kind||!nodeRecipeEditable(n))return;recipeSaveNodeId=id;$('#recipe-save-name').value=defaultRecipeName(n);$('#recipe-save-type').value=n.recipeProcessTypes?.join(', ')||n.processType||libraryType(n.typeId)?.processTypes?.[0]||'General';

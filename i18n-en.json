@@ -1122,5 +1122,18 @@
   "В узле уже выбран": "The node already uses",
   "слева вход": "with the input on the left",
   "справа выход": "and the output on the right",
-  "Список под названием позволяет переключать сохранённые рецепты. Название, ингредиенты и цикл защищены от случайного изменения": "Use the list below the name to switch saved recipes. The name, ingredients and cycle are protected from accidental changes"
+  "Список под названием позволяет переключать сохранённые рецепты. Название, ингредиенты и цикл защищены от случайного изменения": "Use the list below the name to switch saved recipes. The name, ingredients and cycle are protected from accidental changes",
+  "Новый тип узла": "New node type",
+  "Применить тип": "Apply type",
+  "Сохранить новый тип…": "Save new type…",
+  "Сохранить новый тип": "Save new type",
+  "Выбрать или сохранить тип узла": "Choose or save node type",
+  "Выбор типа сохраняет ингредиенты и цикл. Рецепт выбирать не нужно.": "Choosing a type preserves the ingredients and cycle. No recipe selection is required.",
+  "Выбор типа сохраняет ингредиенты и цикл. Рецепт выбирать не нужно": "Choosing a type preserves the ingredients and cycle. No recipe selection is required",
+  "Можно выбрать готовые тип и рецепт или оставить новый вариант и продолжить редактирование на канвасе.": "Choose an existing type and recipe, or leave a new option selected and continue editing on the canvas.",
+  "Можно выбрать готовые тип и рецепт или оставить новый вариант и продолжить редактирование на канвасе": "Choose an existing type and recipe, or leave a new option selected and continue editing on the canvas",
+  "Дважды нажмите на свободное место правее источника. В двух списках выберите тип": "Double-click empty space to the right of the source. Use the two lists to choose the type",
+  "и рецепт": "and recipe",
+  "затем нажмите «Новый узел». На канвасе появится настроенный узел": "then click “New node”. A configured node will appear on the canvas",
+  "Редактировать предмет": "Edit item"
 }
