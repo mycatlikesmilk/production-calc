@@ -1135,5 +1135,18 @@
   "Дважды нажмите на свободное место правее источника. В двух списках выберите тип": "Double-click empty space to the right of the source. Use the two lists to choose the type",
   "и рецепт": "and recipe",
   "затем нажмите «Новый узел». На канвасе появится настроенный узел": "then click “New node”. A configured node will appear on the canvas",
-  "Редактировать предмет": "Edit item"
+  "Редактировать предмет": "Edit item",
+  "Количество в единицу времени на одну машину": "Amount per unit of time per machine",
+  "Переключить количество: за цикл / за время": "Switch quantity: per cycle / per time",
+  "За время": "Per time",
+  "За цикл": "Per cycle",
+  "Некорректный режим количества": "Invalid quantity mode",
+  "Добавить потребление": "Add consumption",
+  "Изменить переменную": "Edit variable",
+  "Удалить переменную": "Delete variable",
+  "Изменить транспорт": "Edit transport",
+  "Удалить транспорт": "Delete transport",
+  "Удалить потребление": "Delete consumption",
+  "Сохранить тип узла": "Save node type",
+  "В поле количества машин укажите 2 и выйдите из поля. Для этого примера включите «Подсчёт с начала» кнопкой со стрелкой под рецептом. Каждая печь расходует": "Set the machine count to 2 and leave the field. For this example, enable “Calculate from start” using the arrow button below the recipe. Each furnace consumes"
 }

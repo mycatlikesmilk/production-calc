@@ -2,10 +2,10 @@
  const factor=unit=>unit==='m'?1/60:FactoryConsumption.units[unit]||1;
  function binding(t){
   const d=t.dataset,n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node),row=n&&[...n.inputs,...n.outputs].find(r=>r.id===(d.row||d.routingPriority));
-  if(n&&d.field)return {object:row||n,key:d.field,factor:d.field==='requirement'?factor(state.unit):1};
+  if(n&&d.field)return {object:row||n,key:d.field,factor:d.field==='amount'?quantityInputFactor(n):d.field==='requirement'?factor(state.unit):1};
   if(n&&d.routingPriority)return {object:row,key:'priority',factor:1};
   if(d.sinkLimit)return {object:n,key:'limit',factor:factor(state.unit)};
-  if(d.editRow)return {object:[...(recipeDraft?.inputs||[]),...(recipeDraft?.outputs||[])].find(r=>r.id===d.editRow),key:d.editField,factor:1};
+  if(d.editRow)return {object:[...(recipeDraft?.inputs||[]),...(recipeDraft?.outputs||[])].find(r=>r.id===d.editRow),key:d.editField,factor:d.editField==='amount'?quantityInputFactor(recipeDraft):1};
   if(d.subtypeId)return {object:machineTypeDraft?.subtypes?.find(s=>s.id===d.subtypeId),key:d.subtypeField,factor:1};
   if(d.consumerIndex!==undefined)return {object:consumerEditor?.rows[Number(d.consumerIndex)],key:'rate',factor:factor(d.unit),positive:true,max:1e15};
   if(d.passiveIndex!==undefined)return {object:passiveRows[Number(d.passiveIndex)],key:'rate',factor:factor(d.unit),max:1e15};

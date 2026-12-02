@@ -68,7 +68,7 @@ function createLinkedNode(recipeId=null,utilityKind=null,typeId=null,subtypeId=n
  const pending=pendingLink,origin=portInfo(pending.port);if(!origin){clearLinkedNodeDialog();return false;}
  const recipe=recipeId?availableLibrary().recipes.find(r=>r.id===recipeId):null;if(recipeId&&!recipe)return false;
  if(utilityKind&&utilityKind!==(pending.side==='outputs'?'source':'sink'))return false;
- const n=recipe?FactoryLibrary.instantiate(recipe,uid,availableLibrary(),typeId||undefined,subtypeId):typeId?machineFromType(libraryType(typeId),subtypeId):{id:uid(),typeId:null,name:'New node',seconds:1,machines:1,efficiency:100,x:0,y:0,inputs:[],outputs:[]};
+ const n=recipe?FactoryLibrary.instantiate(recipe,uid,availableLibrary(),typeId||undefined,subtypeId):typeId?machineFromType(libraryType(typeId),subtypeId):{id:uid(),typeId:null,name:'New node',calculationMode:'backward',seconds:1,machines:1,efficiency:100,x:0,y:0,inputs:[],outputs:[]};
  if(!recipe)n[pending.side].push(item(pending.name,origin.row.amount));
  if(utilityKind){n.kind=utilityKind;n.name=utilityKind==='source'?uiText("Источник"):uiText("Поглотитель");if(utilityKind==='source')n.seconds=origin.node.seconds;FactorySemantics.validateNode(n);}
  if(!n.kind)n.collapsed=false;

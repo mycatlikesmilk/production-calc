@@ -43,6 +43,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   const recipes=data.recipes.map(r=>{
    if(typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.name!=='string'||!r.name.trim()||!positive(r.seconds)||!Array.isArray(r.inputs)||!Array.isArray(r.outputs)||r.inputs.length+r.outputs.length>100)throw Error(uiText("Некорректный рецепт библиотеки"));
    ids.add(r.id);const row=item=>{if(typeof item.item!=='string'||!item.item.trim()||item.item.length>80||!positive(item.amount))throw Error(uiText("Некорректный предмет рецепта"));return {item:item.item.trim(),amount:item.amount};};
+   if(r.quantityMode!==undefined&&!['cycle','time'].includes(r.quantityMode))throw Error(uiText('Некорректный режим количества'));
    if(r.color!==undefined&&!/^#[0-9a-f]{6}$/i.test(r.color))throw Error(uiText("Некорректный цвет рецепта"));
    const icon=icons.normalize(r.icon);let preferred=r.typeId;
    if(r.processType===undefined&&r.processTypes===undefined&&!nodeTypes.some(type=>type.id===preferred)){
@@ -52,7 +53,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
    const normalized=semantic.validateNode({...r,inputs:r.inputs.map((v,i)=>({...v,...row(v),id:'i'+i})),outputs:r.outputs.map((v,i)=>({...v,...row(v),id:'o'+i}))});
    const input=v=>({...row(v),...(v.followSource?{followSource:true}:{}),...(v.acceptTags.length?{acceptTags:v.acceptTags}:{}),...(Object.keys(v.matchData).length?{matchData:v.matchData}:{})});
    const output=v=>({...row(v),...(v.action==='create'&&v.chance!==100?{chance:v.chance}:{}),...(v.action==='modify'?{action:'modify',sourceInput:v.sourceInput}:{}),...(v.change.script||v.change.label||v.change.tagsAdd.length||v.change.tagsRemove.length||Object.keys(v.change.data).length?{change:v.change}:{})});
-   return {id:r.id,name:r.name.trim(),processType,processTypes,seconds:r.seconds,inputs:normalized.inputs.map(input),outputs:normalized.outputs.map(output),...(icon?{icon}:{}),...(r.color?{color:r.color}:{}),...(preferred?{typeId:String(preferred)}:{}),...(r.subtitle?{subtitle:r.subtitle}:{}),...(normalized.resources?.length?{resources:JSON.parse(JSON.stringify(normalized.resources))}:{})};
+   return {id:r.id,name:r.name.trim(),processType,processTypes,seconds:r.seconds,...(r.quantityMode==='time'?{quantityMode:'time'}:{}),inputs:normalized.inputs.map(input),outputs:normalized.outputs.map(output),...(icon?{icon}:{}),...(r.color?{color:r.color}:{}),...(preferred?{typeId:String(preferred)}:{}),...(r.subtitle?{subtitle:r.subtitle}:{}),...(normalized.resources?.length?{resources:JSON.parse(JSON.stringify(normalized.resources))}:{})};
   });return formulas.preserve(data,{items,recipes,nodeTypes,...(transports.length?{transports}:{}),...(variables.length?{variables}:{})});
  }
  function ensureItems(library,nodes=[]){
@@ -75,7 +76,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   const type=compatible.find(type=>type.id===canonical)||(!typeId?compatible[0]:null);if(library&&!type)throw Error(uiText("Нет совместимого типа узла для этого рецепта"));
   if(type?.abstract&&!subtypeId)throw Error(uiText('Для этого типа необходимо выбрать подтип'));if(subtypeId&&!subtype(type,subtypeId))throw Error(uiText('Подтип не найден'));const variant=type?subtype(type,subtypeId):undefined;
   const settings=type?machineSettings(type,subtypeId):{baseEfficiency:100,acceptAllRecipes:!recipe.typeId,processTypes:recipeTypes(recipe)};
-  return {...recipe,...settings,...(variant?{subtypeId:variant.id,subtypeName:variant.name}:{}),recipeProcessTypes:recipeTypes(recipe),...(!recipe.color&&type?.color?{color:type.color}:{}),typeId:type?(type.sourceTypeId||type.id):r.sourceTypeId||recipe.typeId||null,...(recipeIcon?{recipeIcon}:{}),name:type?machineName(type,subtypeId):recipe.name,recipeName:recipe.name,id:makeId(),recipeId:r.id,machines:1,efficiency:100,x:0,y:0,inputs:recipe.inputs.map(r=>({...r,id:makeId()})),outputs:recipe.outputs.map(r=>({...r,id:makeId()}))};
+  return {...recipe,...settings,...(variant?{subtypeId:variant.id,subtypeName:variant.name}:{}),recipeProcessTypes:recipeTypes(recipe),...(!recipe.color&&type?.color?{color:type.color}:{}),typeId:type?(type.sourceTypeId||type.id):r.sourceTypeId||recipe.typeId||null,...(recipeIcon?{recipeIcon}:{}),name:type?machineName(type,subtypeId):recipe.name,recipeName:recipe.name,id:makeId(),recipeId:r.id,calculationMode:'backward',machines:1,efficiency:100,x:0,y:0,inputs:recipe.inputs.map(r=>({...r,id:makeId()})),outputs:recipe.outputs.map(r=>({...r,id:makeId()}))};
  }
 
  function merge(current,incoming){
@@ -114,7 +115,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   const next=instantiate(r,makeId),mapping=new Map();
   for(const type of ['inputs','outputs']){const free=[...next[type]];for(const old of n[type]){const i=free.findIndex(row=>key(row.item)===key(old.item)&&(row.action||'create')===(old.action||'create'));if(i>=0){const matched=free.splice(i,1)[0];mapping.set(old.id,matched.id);if(old.transport)matched.transport=JSON.parse(JSON.stringify(old.transport));if(type==='outputs'&&old.requirement!==undefined)matched.requirement=old.requirement;}}}
   if(n.portOrder)for(const side of ['inputs','outputs'])if(n.portOrder[side])n.portOrder[side]=n.portOrder[side].map(id=>mapping.get(id)).filter(Boolean);
-  for(const row of n.inputs.filter(r=>r.consumerId)){next.inputs.push(row);mapping.set(row.id,row.id);}n.inputs=next.inputs;n.outputs=next.outputs;n.seconds=next.seconds;if(n.formulas)delete n.formulas.seconds;if(next.formulas?.seconds){n.formulas??={};n.formulas.seconds=next.formulas.seconds;}if(next.color)n.color=next.color;else delete n.color;if(next.recipeIcon)n.recipeIcon=next.recipeIcon;else delete n.recipeIcon;delete n.subtitle;n.resources=next.resources||[];n.recipeId=r.id;n.recipeName=r.name;n.processType=r.processType||next.processType;n.recipeProcessTypes=recipeTypes(r);return mapping;
+  for(const row of n.inputs.filter(r=>r.consumerId)){next.inputs.push(row);mapping.set(row.id,row.id);}n.inputs=next.inputs;n.outputs=next.outputs;n.seconds=next.seconds;n.quantityMode=r.quantityMode||'cycle';if(n.formulas)delete n.formulas.seconds;if(next.formulas?.seconds){n.formulas??={};n.formulas.seconds=next.formulas.seconds;}if(next.color)n.color=next.color;else delete n.color;if(next.recipeIcon)n.recipeIcon=next.recipeIcon;else delete n.recipeIcon;delete n.subtitle;n.resources=next.resources||[];n.recipeId=r.id;n.recipeName=r.name;n.processType=r.processType||next.processType;n.recipeProcessTypes=recipeTypes(r);return mapping;
  }
  function editRecipe(library,id,draft,nodes,edges,makeId,apply=true,typeAliases={}){
   if(!library.recipes.some(r=>r.id===id))throw Error(uiText("Рецепт не найден"));

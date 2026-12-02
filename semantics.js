@@ -29,7 +29,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  }
  function validateNode(n){
   if(!['note','source','sink','preview','portal','script','splitter','collector','counter','container','passive'].includes(n.kind)){
-   n.calculationMode??='forward';if(!['forward','backward'].includes(n.calculationMode))throw Error(uiText("Некорректное направление подсчёта"));
+   if(n.quantityMode!==undefined&&!['cycle','time'].includes(n.quantityMode))throw Error(uiText('Некорректный режим количества'));n.calculationMode??='forward';if(!['forward','backward'].includes(n.calculationMode))throw Error(uiText("Некорректное направление подсчёта"));
   }
   if(n.kind==='passive'){if(n.inputs.length||n.outputs.length)throw Error(uiText('У пассивного дохода нет портов'));n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];if(!Array.isArray(n.passiveResources)||n.passiveResources.length>100||n.passiveResources.some(r=>!r.name?.trim()||r.name.length>80||!Number.isFinite(r.rate)||Math.abs(r.rate)>1e15||!['J',undefined].includes(r.unit)))throw Error(uiText('Некорректный пассивный доход'));}
   if(n.consumers)n.consumers=consumption.normalize(n.consumers);

@@ -1,7 +1,7 @@
 (function(root){
  function progress(project,index,balanceTouched=false,ui={}){
   const source=project.nodes.find(n=>n.kind==='source'&&n.outputs.some(r=>r.item.trim().toLowerCase()==='ore'))||project.nodes.find(n=>n.kind==='source');
-  const machine=project.nodes.find(n=>!n.kind&&n.recipeId==='tutorial-ingot'&&n.machines===2&&!n.disabled);
+  const machine=project.nodes.find(n=>!n.kind&&n.recipeId==='tutorial-ingot'&&n.machines===2&&n.calculationMode!=='backward'&&!n.disabled);
   const sink=project.nodes.find(n=>n.kind==='sink');
   const raw=!!(source&&machine&&project.edges.some(e=>e.from===source.outputs[0]?.id&&e.to===machine.inputs[0]?.id));
   const plates=!!(machine&&sink&&project.edges.some(e=>e.from===machine.outputs[0]?.id&&e.to===sink.inputs[0]?.id));

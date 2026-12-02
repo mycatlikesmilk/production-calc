@@ -126,9 +126,9 @@ input[type=color]{border-radius:5px;background:var(--field)}
 .machine-node .ingredient-fields{height:112px;grid-template-rows:24px 40px 24px 12px;gap:4px}
 .machine-node .recipe-side .ingredient::after{inset:8px;border-radius:9px}
 .machine-node .ingredient-name{height:24px;line-height:22px;padding:0 2px;font-size:12px}
-.machine-node .ingredient-amount{height:40px;grid-template-columns:minmax(0,1fr) 18px 20px 20px;grid-template-rows:22px 18px;column-gap:4px;row-gap:0}
+.machine-node .ingredient-amount{height:40px;grid-template-columns:minmax(0,1fr) max-content 20px 20px;grid-template-rows:22px 18px;column-gap:4px;row-gap:0}
 .machine-node .ingredient-amount input{height:22px;line-height:20px;padding:0 6px;font-size:12px}
-.machine-node .ingredient-amount>span{font-size:9px;line-height:22px}
+.machine-node .ingredient-amount>span{font-size:9px;line-height:22px;white-space:nowrap;align-self:center;text-align:left}
 .machine-node .ingredient-amount button{width:20px;height:22px;padding:0}
 .machine-node .ingredient-amount output{font-size:10px;line-height:18px}
 .machine-node .requirement-field{height:24px;font-size:9px;gap:4px}
@@ -743,6 +743,17 @@ body:has(#onboarding-dialog[open]) .choice-popup{z-index:1101}
  background:repeating-linear-gradient(135deg,transparent 0 28px,color-mix(in srgb,var(--text) 9%,transparent) 28px 56px),linear-gradient(var(--node-tint,transparent),var(--node-tint,transparent)),var(--panel)
 }
 .node-fixed input[readonly]{cursor:default;box-shadow:none;background:transparent}
-.node-fixed .ingredient-amount{grid-template-columns:minmax(0,1fr) 18px}
+.node-fixed .ingredient-amount{grid-template-columns:minmax(0,1fr) max-content}
 .node-edit-mode{width:20px;height:20px;padding:2px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
 .node-edit-mode .ui-icon{width:16px;height:16px}
+
+.machine-node>.node-settings .quantity-mode-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;max-width:100%;height:18px;min-height:18px;margin-top:-4px;padding:1px 3px;border-radius:4px;font-size:9px;white-space:nowrap;box-shadow:none;background:transparent;color:var(--text)}
+.machine-node>.node-settings .quantity-mode-button .ui-icon{width:12px;height:12px;flex-shrink:0}
+.machine-node>.node-settings .quantity-mode-button:active{box-shadow:var(--neo-inset)}
+.machine-node>.node-settings .quantity-rate-unit{display:flex;align-items:center;justify-content:flex-end;height:26px;padding:0 6px;font-size:12px;color:var(--muted)}
+#recipe-quantity-mode{display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 10px;border-radius:6px;box-shadow:var(--neo-small);background:var(--panel)}
+#recipe-quantity-mode:active{box-shadow:var(--neo-inset)}
+
+.recipe-editor-settings{grid-template-columns:minmax(0,1fr) 110px 130px}
+.recipe-editor-settings:has(#recipe-cycle-field[hidden]){grid-template-columns:minmax(0,1fr) 130px}
+@media(max-width:600px){.recipe-editor-settings,.recipe-editor-settings:has(#recipe-cycle-field[hidden]){grid-template-columns:1fr}}
