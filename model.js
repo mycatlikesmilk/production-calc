@@ -196,24 +196,27 @@
   const snap=(value,step=24)=>Math.round(value/step)*step;
   const snapCenter=(value,step=24)=>snap(value-step/2,step)+step/2;
   function nodeLayout(node,step=24){
-    if(node.kind==='passive')return {width:10*step,height:(3+Math.max(1,node.passiveResources?.length||0))*step,rows:0,firstPortY:0,rowHeight:0};
+    if(node.kind==='passive')return {width:7*step,height:(1+Math.max(2,node.passiveResources?.length||0))*step,rows:0,firstPortY:0,rowHeight:0};
     if(node.kind==='note')return {width:(node.widthCells||12)*step,height:Math.max(1,node.heightCells||1,String(node.text||'').split('\n').length)*step,rows:0,firstPortY:0,rowHeight:0};
     if(node.kind==='counter')return {width:7*step,height:3*step,rows:1,firstPortY:1.5*step,rowHeight:0};
     if(['splitter','collector'].includes(node.kind)){const rows=node.inputs.length+node.outputs.length;return {width:10*step,height:(3+rows)*step,rows,firstPortY:2.5*step,rowHeight:step};}
     if(node.kind==='script')return {width:10*step,height:5*step,rows:1,firstPortY:1.5*step,rowHeight:0};
+    if(node.kind==='source'&&node.fuelSource)return {width:7*step,height:6*step,rows:1,firstPortY:3.5*step,rowHeight:0};
     if(node.kind==='source'||node.kind==='sink')return {width:7*step,height:3*step,rows:1,firstPortY:1.5*step,rowHeight:0};
-    if(node.kind==='portal')return {width:6*step,height:3*step,rows:1,firstPortY:1.5*step,rowHeight:0};
-    if(node.collapsed){const rows=Math.max(node.inputs.length,node.outputs.length);return {width:10*step,height:(2+2*rows)*step,rows,firstPortY:1.5*step,rowHeight:2*step};}
-    if(node.kind==='preview')return {width:15*step,height:10*step,rows:1,firstPortY:3.5*step,rowHeight:5*step};
-    const rows=Math.max(1,node.inputs.length,node.outputs.length);
+    if(node.kind==='portal')return {width:7*step,height:3*step,rows:1,firstPortY:1.5*step,rowHeight:0};
+    if(node.kind==='preview')return {width:7*step,height:3*step,rows:1,firstPortY:1.5*step,rowHeight:0};
+    if(node.collapsed){const inputs=visualRows(node,'inputs'),fuel=inputs.filter(r=>r.fuelConsumer).length,base=Math.max(inputs.length-fuel,node.outputs.length),rows=base+fuel;return {width:10*step,height:(2+2*rows+(fuel?1:0))*step,rows,firstPortY:1.5*step,rowHeight:2*step};}
+    
+    const inputs=visualRows(node,'inputs'),fuel=inputs.filter(r=>r.fuelConsumer).length,base=Math.max(1,inputs.length-fuel,node.outputs.length),rows=base+fuel;
     if(node.kind==='container')return {width:15*step,height:5*(rows+1)*step,rows,firstPortY:6.5*step,rowHeight:5*step};
-    return {width:15*step,height:(8+6*rows)*step,rows,firstPortY:7.5*step,rowHeight:6*step};
+    return {width:15*step,height:(6+((node.editable===true||node.editable!==false&&(!node.typeId||!node.recipeId))?2:0)+6*rows+(fuel?1:0))*step,rows,firstPortY:7.5*step,rowHeight:6*step};
   }
-  function visualRows(node,side){const rows=node[side]||[],byId=new Map(rows.map(row=>[row.id,row])),result=[];for(const id of node.portOrder?.[side]||[])if(byId.has(id)){result.push(byId.get(id));byId.delete(id);}return result.concat(rows.filter(row=>byId.has(row.id)));}
+  function visualRows(node,side){const rows=(node[side]||[]).filter(r=>!r.fuelConsumer||node.fuelExpanded===true),byId=new Map(rows.map(row=>[row.id,row])),result=[];for(const id of node.portOrder?.[side]||[])if(byId.has(id)){result.push(byId.get(id));byId.delete(id);}const ordered=result.concat(rows.filter(row=>byId.has(row.id)));return ordered.filter(r=>!r.fuelConsumer).concat(ordered.filter(r=>r.fuelConsumer));}
   function reorderRow(node,side,rowId,index){if(!['inputs','outputs'].includes(side))return false;const rows=visualRows(node,side),from=rows.findIndex(row=>row.id===rowId);if(from<0)return false;const to=Math.max(0,Math.min(rows.length-1,index));if(from===to)return false;const [row]=rows.splice(from,1);rows.splice(to,0,row);node.portOrder={...node.portOrder,[side]:rows.map(row=>row.id)};return true;}
   function portPosition(node,type,index,step=24){
-    const layout=nodeLayout(node,step),side=type==='output'?'outputs':'inputs',row=node[side]?.[index];if(row&&node.portOrder?.[side])index=visualRows(node,side).findIndex(value=>value.id===row.id);
-    return {x:node.x+(type==='output'?layout.width:0),y:node.y+layout.firstPortY+(index+(['splitter','collector'].includes(node.kind)&&type==='output'?node.inputs.length:0))*layout.rowHeight};
+    const layout=nodeLayout(node,step),side=type==='output'?'outputs':'inputs',row=node[side]?.[index];if(row){if(row.fuelConsumer&&node.fuelExpanded!==true)return null;index=visualRows(node,side).findIndex(value=>value.id===row.id);if(row.fuelConsumer){const normal=visualRows(node,'inputs').filter(r=>!r.fuelConsumer).length,base=Math.max(node.collapsed?0:1,normal,node.outputs.length);index+=base-normal;}}
+    const fuelOffset=row?.fuelConsumer?step:0;
+    return {x:node.x+(type==='output'?layout.width:0),y:node.y+layout.firstPortY+fuelOffset+(index+(['splitter','collector'].includes(node.kind)&&type==='output'?node.inputs.length:0))*layout.rowHeight};
   }
   function insertPointIndex(path,p){
     let index=0,distance=Infinity;
@@ -232,7 +235,7 @@
       if(!nodeIds.has(entry.node))continue;
       if(entry.variants){
         const semantic=typeof module!=='undefined'?require('./semantics.js'):root.FactorySemantics;
-        for(const v of entry.variants){const t=total(v.variant.key,semantic.label(v.variant));if('sent' in entry){if(!entry.passThrough)t.produced+=v.rate;t.surplus+=Math.max(0,v.rate-v.sent);}else if(!entry.passThrough)t.consumed+=v.rate;}
+        for(const v of entry.variants){const t=total(v.variant.key,semantic.label(v.variant));if(v.variant.fuel?.energyOnly)t.unit='W';if('sent' in entry){if(!entry.passThrough)t.produced+=v.rate;t.surplus+=Math.max(0,v.rate-v.sent);}else if(!entry.passThrough)t.consumed+=v.rate;}
         if((entry.shortage??0)>1e-7){const v=entry.variants.length===1?entry.variants[0].variant:null;total(v?.key||entry.item.trim().toLowerCase(),v?semantic.label(v):entry.item).shortage+=entry.shortage;}
         continue;
       }

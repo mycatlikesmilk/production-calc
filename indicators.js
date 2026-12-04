@@ -6,6 +6,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   if(off||n.disabled)return {color:'gray',label:uiText("Отключён")};
   if(c.errors?.[n.id])return {color:'red',label:uiText("Ошибка данных"),title:c.errors[n.id]};
   if(n.efficiency===0||n.baseEfficiency===0)return {color:'blue',label:uiText("Пауза")};
+  if(n.fuelExpanded===true&&n.inputs.some(r=>r.fuelConsumer&&(c.inputs[r.id]?.energyRequired||0)-(c.inputs[r.id]?.energyReceived||0)>Math.max(eps,(c.inputs[r.id]?.energyRequired||0)*1e-8)))return {color:'fuel',label:uiText('Не хватает топлива')};
   const descendants=n=>n.kind==='container'?n.content.nodes.flatMap(descendants):[n];
   const required=(n.kind==='container'?descendants(n).filter(v=>c.goals?.[v.id]?.specified):[n]).flatMap(v=>v.outputs.filter(r=>(r.requirement??0)>0));
   if(required.length){

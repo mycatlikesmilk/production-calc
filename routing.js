@@ -42,7 +42,7 @@
   for(const ids of activityGroups.values()){const v=vector();ids.forEach(i=>v[i]=1);const n=nodes[ids[0]];if(n.calculationMode==='backward'){const target=n.planningFactor??1;add(v,target);add(Float64Array.from(v,x=>-x),-target);}else add(v,1);}
   pairs.forEach(([left,right],i)=>{const v=vector();left.forEach(j=>v[j]++);right.forEach(j=>v[j]--);const inverse=Float64Array.from(v,x=>-x);v[pairBase+i]=-1;inverse[pairBase+i]=-1;add(v,0);add(inverse,0);});
   let answer;
-  function optimize(c){const next=solver.solve(A,b,c);if(!next)throw Error(uiText("Не удалось рассчитать маршрутизацию"));answer=next;const value=next.solution.reduce((s,x,i)=>s+x*c[i],0);add(Float64Array.from(c,x=>-x),-value+1e-8);}
+  function optimize(c){const next=solver.solve(A,b,c);if(!next)throw Error(uiText("Не удалось рассчитать маршрутизацию"));answer=next;const value=next.solution.reduce((s,x,i)=>s+x*c[i],0);const tolerance=Math.min(1e-8,Math.max(1e-14,Math.abs(value)*1e-10));add(Float64Array.from(c,x=>-x),-value+tolerance);}
   // Priority is strict, including when an output leads to a sink. Equal tiers
   // share their feasible flow before any lower tier may use the remaining supply.
   for(const priority of [...new Set(groups.map(g=>g.priority))].sort((a,b)=>a-b)){

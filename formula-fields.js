@@ -2,17 +2,18 @@
  const factor=unit=>unit==='m'?1/60:FactoryConsumption.units[unit]||1;
  function binding(t){
   const d=t.dataset,n=state.nodes.find(n=>n.id===t.closest('[data-node]')?.dataset.node),row=n&&[...n.inputs,...n.outputs].find(r=>r.id===(d.row||d.routingPriority));
-  if(n&&d.field)return {object:row||n,key:d.field,factor:d.field==='amount'?quantityInputFactor(n):d.field==='requirement'?factor(state.unit):1};
+  if(d.fuelSourceField&&(n||fuelSourceDraft))return {object:n||fuelSourceDraft,key:d.fuelSourceField,factor:FactoryConsumption.units[d.fuelUnit]||1,positive:true,max:d.fuelSourceField==='fuelEnergy'?1e18:1e15};
+  if(n&&d.field)return {object:row||n,key:d.field,factor:d.field==='amount'?quantityInputFactor(n):d.field==='efficiency'?efficiencyInputFactor(n):d.field==='requirement'?factor(state.unit):1};
   if(n&&d.routingPriority)return {object:row,key:'priority',factor:1};
   if(d.sinkLimit)return {object:n,key:'limit',factor:factor(state.unit)};
   if(d.editRow)return {object:[...(recipeDraft?.inputs||[]),...(recipeDraft?.outputs||[])].find(r=>r.id===d.editRow),key:d.editField,factor:d.editField==='amount'?quantityInputFactor(recipeDraft):1};
-  if(d.subtypeId)return {object:machineTypeDraft?.subtypes?.find(s=>s.id===d.subtypeId),key:d.subtypeField,factor:1};
+  if(d.subtypeId)return {object:machineTypeDraft?.subtypes?.find(s=>s.id===d.subtypeId),key:d.subtypeField,factor:d.subtypeField==='baseEfficiency'?efficiencyInputFactor(machineTypeDraft?.subtypes?.find(s=>s.id===d.subtypeId)):1};
   if(d.consumerIndex!==undefined)return {object:consumerEditor?.rows[Number(d.consumerIndex)],key:'rate',factor:factor(d.unit),positive:true,max:1e15};
   if(d.passiveIndex!==undefined)return {object:passiveRows[Number(d.passiveIndex)],key:'rate',factor:factor(d.unit),max:1e15};
   if(d.resourceIndex!==undefined)return {object:resourceDraft?.rows[Number(d.resourceIndex)],key:'amount',factor:1};
   if(d.transportSubtype)return {object:transportProfileDraft?.subtypes?.find(s=>s.id===d.transportSubtype),key:d.transportSubtypeField,factor:factor($('#transport-profile-unit').value),positive:true,max:1e12};
   if(t.id==='recipe-editor-seconds')return {object:recipeDraft,key:'seconds',factor:1};
-  if(t.id==='machine-type-efficiency')return {object:machineTypeDraft,key:'baseEfficiency',factor:1};
+  if(t.id==='machine-type-efficiency')return {object:machineTypeDraft,key:'baseEfficiency',factor:efficiencyInputFactor(machineTypeDraft)};
   if(t.id==='transport-profile-speed')return {object:transportProfileDraft,key:'rate',factor:factor($('#transport-profile-unit').value),positive:true,max:1e12};
   if(t.id==='port-transport-speed'){const n=state.nodes.find(n=>n.id===portTransportTarget?.nodeId),r=[...(n?.inputs||[]),...(n?.outputs||[])].find(r=>r.id===portTransportTarget?.rowId),config=r?.transport;return {object:config,key:config?.profileId?'overrideCapacity':'capacity',factor:factor($('#port-transport-unit').value),staged:true,positive:true,max:1e12};}
   if(t.id==='wire-capacity-value'||t.id==='wire-corner-radius')return {object:state.edges.find(e=>e.id===wireCapacityId),key:t.id==='wire-capacity-value'?'lineCapacity':'cornerRadius',factor:t.id==='wire-capacity-value'?1/wireCapacityFactor:1,staged:true};

@@ -103,7 +103,7 @@ function openNoteSettings(id){
  const n=state.nodes.find(n=>n.id===id&&n.kind==='note');if(!n)return;noteEditId=id;
  $('#note-content').value=n.text;$('#note-text-color').value=n.textColor;$('#note-background-color').value=n.color||'#888888';$('#note-align').value=n.align;$('#note-width').value=n.widthCells;$('#note-dialog').showModal();
 }
-const editorDialogs=['variable-dialog','port-transport-dialog','transport-profile-dialog','consumers-dialog','passive-dialog','machine-type-dialog','recipe-machine-dialog','public-library-dialog','help','file-menu','connection-create-dialog','note-dialog','script-dialog','icon-dialog','metadata-dialog','resources-dialog','recipe-editor-dialog','canvas-dialog','node-type-dialog','recipe-save-dialog','portal-dialog','portal-related-dialog','confirm-dialog'];
+const editorDialogs=['preview-data-dialog','fuel-source-dialog','variable-dialog','port-transport-dialog','transport-profile-dialog','consumers-dialog','passive-dialog','machine-type-dialog','recipe-machine-dialog','public-library-dialog','help','file-menu','connection-create-dialog','note-dialog','script-dialog','icon-dialog','metadata-dialog','resources-dialog','recipe-editor-dialog','canvas-dialog','node-type-dialog','recipe-save-dialog','portal-dialog','portal-related-dialog','confirm-dialog'];
 function hasEditorDialog(){return editorDialogs.some(id=>$('#'+id).open);}
 function moveView(dt){
  if(!viewKeys.size)return;const x=(viewKeys.has('KeyA')?1:0)-(viewKeys.has('KeyD')?1:0),y=(viewKeys.has('KeyW')?1:0)-(viewKeys.has('KeyS')?1:0),scale=500*dt/(x&&y?Math.SQRT2:1);

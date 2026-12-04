@@ -29,7 +29,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  }
  function validateNode(n){
   if(!['note','source','sink','preview','portal','script','splitter','collector','counter','container','passive'].includes(n.kind)){
-   if(n.quantityMode!==undefined&&!['cycle','time'].includes(n.quantityMode))throw Error(uiText('Некорректный режим количества'));n.calculationMode??='forward';if(!['forward','backward'].includes(n.calculationMode))throw Error(uiText("Некорректное направление подсчёта"));
+   if(n.efficiencyUnit!==undefined&&!['percent','factor'].includes(n.efficiencyUnit))throw Error(uiText('Некорректный формат эффективности'));if(n.quantityMode!==undefined&&!['cycle','time'].includes(n.quantityMode))throw Error(uiText('Некорректный режим количества'));n.calculationMode??='forward';if(!['forward','backward'].includes(n.calculationMode))throw Error(uiText("Некорректное направление подсчёта"));
   }
   if(n.kind==='passive'){if(n.inputs.length||n.outputs.length)throw Error(uiText('У пассивного дохода нет портов'));n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];if(!Array.isArray(n.passiveResources)||n.passiveResources.length>100||n.passiveResources.some(r=>!r.name?.trim()||r.name.length>80||!Number.isFinite(r.rate)||Math.abs(r.rate)>1e15||!['J',undefined].includes(r.unit)))throw Error(uiText('Некорректный пассивный доход'));}
   if(n.consumers)n.consumers=consumption.normalize(n.consumers);
@@ -49,7 +49,8 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   if(n.disabled!==undefined&&typeof n.disabled!=='boolean')throw Error(uiText("Некорректное состояние узла"));
   if(n.kind==='script'){if(n.inputs.length!==1||n.outputs.length!==1)throw Error(uiText("У скрипта должен быть один вход и один выход"));n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];n.inputs[0]={...n.inputs[0],amount:1,followSource:true,acceptTags:[],matchData:{}};n.outputs[0]={...n.outputs[0],amount:1,action:'modify',sourceInput:0,requirement:0};}
   if(n.kind==='source'){
-   n.sourceMode=n.sourceMode==='demand'?'demand':'fixed';
+   if(n.sourceMode==='fuel'){n.fuelSource=true;n.fuelItem??=n.outputs[0]?.item;n.sourceMode='demand';}if(n.fuelSource){n.fuelSourceMode=n.fuelSourceMode==='power'?'power':'item';n.fuelEnergy??=1e6;n.fuelPower??=1e6;if(!Number.isFinite(n.fuelEnergy)||n.fuelEnergy<=0||n.fuelEnergy>1e18||!Number.isFinite(n.fuelPower)||n.fuelPower<=0||n.fuelPower>1e15)throw Error(uiText('Укажите положительную энергию и мощность топлива'));n.seconds=1;if(n.fuelSourceMode==='power'){n.outputs[0].item='Energy';n.outputs[0].amount=n.fuelPower;n.outputs[0].virtualFuel={energy:1,categories:[],universal:true,energyOnly:true};}else{n.sourceMode='demand';n.outputs[0].amount=n.fuelPower/n.fuelEnergy;n.outputs[0].virtualFuel=n.fuelItem?n.outputs[0].virtualFuel:{energy:n.fuelEnergy,categories:[],universal:true};}}
+   n.sourceMode=['demand','fuel'].includes(n.sourceMode)?n.sourceMode:'fixed';
    if(n.inputs.length!==0||n.outputs.length!==1)throw Error(uiText("У источника должен быть строго один выход и ни одного входа"));n.machines=1;n.efficiency=100;n.resources=[];n.outputs[0]={...n.outputs[0],action:'create',change:{},requirement:0};
   }
   if(n.kind==='sink'){
@@ -59,6 +60,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   if(n.kind==='portal'){
    if(typeof n.channel!=='string'||!n.channel.trim()||n.channel.trim().length>80||!['in','out'].includes(n.direction))throw Error(uiText("У портала должны быть ID до 80 символов и направление"));n.channel=n.channel.trim();
   }
+  if(n.kind==='preview')n.collapsed=false;
   if(n.kind==='preview'||n.kind==='portal'){
    if(n.inputs.length!==1||n.outputs.length!==1)throw Error(uiText("У предпросмотра должен быть строго один вход и один выход"));
    n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];n.inputs[0].acceptTags=[];n.inputs[0].matchData={};n.inputs[0].followSource=true;
@@ -76,11 +78,11 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   return n;
  }
  function baseVariant(row,library){
-  const definition=(library.items||[]).find(i=>key(i.name)===key(row.item));
-  const variant={base:definition?.name||row.item,tags:tags(definition?.tags??[]),data:data(definition?.data??{}),history:[],...(definition?.fuel?{fuel:consumption.fuel(definition.fuel)}:{})};
+  const definition=row.virtualFuel?.universal?null:(library.items||[]).find(i=>key(i.name)===key(row.item));
+  const variant={base:definition?.name||row.item,tags:tags(definition?.tags??[]),data:data(definition?.data??{}),history:[],...((row.virtualFuel||definition?.fuel)?{fuel:consumption.fuel(row.virtualFuel||definition.fuel)}:{})};
   const patch=change(row.change);variant.tags=[...new Set([...variant.tags,...patch.tagsAdd])].filter(t=>!patch.tagsRemove.includes(t)).sort();variant.data=mergeData(variant.data,patch.data);return identify(variant);
  }
- function identify(v){v.key=stable({base:key(v.base),tags:v.tags,data:v.data,history:v.history});return v;}
+ function identify(v){v.key=stable({base:key(v.base),tags:v.tags,data:v.data,history:v.history,...(v.fuel?{fuel:v.fuel}:{})});return v;}
  function transform(v,row,node){
   if(row.action==='pass')return v;
   const id=node.id+'/'+row.id;if(v.history.some(h=>h.id===id))return null;
@@ -93,7 +95,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   return ((row.acceptTags?.length)?row.acceptTags.every(t=>variant.tags.includes(key(t))):row.followSource||key(variant.base)===key(row.item))&&subset(row.matchData,variant.data);
  }
  function label(variant){const history=variant.history.map(h=>h.label);return variant.base+(history.length?' · '+history.join(' → '):'');}
- function calculate(nodes,edges,library){
+ function calculateCore(nodes,edges,library){
   const errors=Object.create(null),attempt=(v,row,n)=>{if(n.disabled)return null;try{return transform(v,row,n);}catch(err){errors[n.id]=err.message;return null;}};
   for(const n of nodes)if(n.kind==='preview'&&(n.inputs.length!==1||n.outputs.length!==1||edges.filter(e=>e.to===n.inputs[0].id).length>1))throw Error(uiText("Предпросмотр принимает строго один входной предмет"));
   const registry=new Map(),inputs=new Map(),outputs=new Map();
@@ -179,6 +181,41 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
    if(n.kind==='passive')for(const r of n.passiveResources||[])actual.resourcesByNode[n.id].push({...r,rate:n.disabled?0:r.rate});
   }
   actual.totals=model.totalsForNodes(actual,new Set(nodes.map(n=>n.id)));actual.globalTotals=resourceTotals(actual,new Set(nodes.map(n=>n.id)));return actual;
+ }
+ // Fuel is an optional accounting pass; it never limits production.
+ function calculate(nodes,edges,library){
+  const fuelPorts=new Set(nodes.flatMap(n=>n.inputs.filter(r=>r.fuelConsumer).map(r=>r.id)));
+  const mainNodes=nodes.map(n=>({...n,...(n.kind==='source'&&n.fuelSource?{sourceMode:'fixed',outputs:n.outputs.map(r=>({...r,amount:0}))}:{}),inputs:n.inputs.filter(r=>!r.fuelConsumer)}));
+  if(!fuelPorts.size)return calculateCore(mainNodes,edges,library);
+  const result=calculateCore(mainNodes,edges.filter(e=>!fuelPorts.has(e.to)),library);
+  const fuelNodes=[],relay=new Set();
+  for(const n of nodes){
+   if(['preview','portal','splitter','collector','counter'].includes(n.kind)){fuelNodes.push({...n,resources:[],consumers:[]});relay.add(n.id);continue;}
+   const outputs=n.outputs.map(r=>{const entry=result.outputs[r.id],name=entry?.variants[0]?.variant.base||r.item;return {...r,item:name,amount:n.fuelSource?model.rate(n,r):Math.max(0,(entry?.actualRate||0)-(entry?.sent||0)),chance:100,action:'create',change:{},requirement:0};});
+   fuelNodes.push({...n,kind:n.kind==='source'?'source':undefined,sourceMode:n.sourceMode==='fuel'?'demand':n.sourceMode,calculationMode:'forward',seconds:1,machines:1,efficiency:n.disabled||!(n.efficiency??100)||!(n.baseEfficiency??100)?0:100,baseEfficiency:100,inputs:[],outputs,resources:[],consumers:[]});
+   const fuel=n.inputs.filter(r=>r.fuelConsumer);
+   if(n.fuelExpanded===true&&fuel.length){
+    const work=n.disabled?0:(result.utilization[n.id]||0),id='@fuel:'+n.id;
+    fuelNodes.push({id,name:n.name,seconds:1,machines:n.machines,efficiency:100,baseEfficiency:100,inputs:fuel.map(r=>({...r,fuelConsumer:{...r.fuelConsumer,power:r.fuelConsumer.power*work},operationRate:r.operationRate*work})),outputs:[]});
+   }
+  }
+  const visibleFuel=new Set(nodes.filter(n=>n.fuelExpanded===true).flatMap(n=>n.inputs.filter(r=>r.fuelConsumer).map(r=>r.id)));
+  const fuelEdges=edges.filter(e=>!fuelPorts.has(e.to)||visibleFuel.has(e.to));
+  // Ordinary recipe inputs are already reserved in the production pass.
+  const fuelInputIds=new Set(fuelNodes.flatMap(n=>n.inputs.map(r=>r.id))),fuelOutputIds=new Set(fuelNodes.flatMap(n=>n.outputs.map(r=>r.id)));
+  const fuelResult=visibleFuel.size?calculateCore(fuelNodes,fuelEdges.filter(e=>fuelInputIds.has(e.to)&&fuelOutputIds.has(e.from)),library):null;
+  for(const e of edges){result.flows[e.id]=(result.flows[e.id]||0)+(fuelResult?.flows[e.id]||0);result.variantFlows[e.id]=[...(result.variantFlows[e.id]||[]),...(fuelResult?.variantFlows[e.id]||[])];}
+  for(const n of nodes){
+   for(const r of n.inputs.filter(r=>r.fuelConsumer)){
+    const entry=fuelResult?.inputs[r.id];result.inputs[r.id]=entry?{...entry,node:n.id}:{node:n.id,item:r.item,rate:0,actualRate:0,received:0,available:0,shortage:0,energyRequired:0,energyReceived:0,variants:[]};
+   }
+   for(const r of n.outputs){const original=result.outputs[r.id],extra=fuelResult?.outputs[r.id];if(!original||!extra)continue;original.sent+=extra.sent||0;
+    if(relay.has(n.id)||n.kind==='source'&&(n.fuelSource||['demand','fuel'].includes(n.sourceMode))){original.actualRate+=extra.actualRate||0;original.rate+=extra.rate||0;}
+    for(const v of extra.variants||[]){const old=original.variants.find(x=>x.variant.key===v.variant.key);if(old){old.sent=(old.sent||0)+(v.sent||0);if(relay.has(n.id)||n.kind==='source'&&(n.fuelSource||['demand','fuel'].includes(n.sourceMode)))old.rate+=v.rate;}else if(v.sent>0)original.variants.push({...v});}
+   }
+   if(relay.has(n.id))for(const r of n.inputs){const original=result.inputs[r.id],extra=fuelResult?.inputs[r.id];if(!original||!extra)continue;for(const field of ['actualRate','received','available','rate'])original[field]=(original[field]||0)+(extra[field]||0);original.variants.push(...extra.variants);}
+  }
+  result.totals=model.totalsForNodes(result,new Set(nodes.map(n=>n.id)));return result;
  }
  function resourceTotals(calculation,ids){const totals=new Map();for(const id of ids)for(const r of calculation.resourcesByNode?.[id]||[]){const k=key(r.name);if(!totals.has(k))totals.set(k,{name:r.name,income:0,expense:0,net:0});const t=totals.get(k);if(r.unit)t.unit=r.unit;t.net+=r.rate;if(r.rate>=0)t.income+=r.rate;else t.expense-=r.rate;}return [...totals.values()];}
  function resourceBasis(n,r={}){return {side:r.side??(n.outputs.length?'outputs':'inputs'),index:r.index??0};}
