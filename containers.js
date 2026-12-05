@@ -69,6 +69,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  }
  function calculate(nodes,edges,library){
   const flat=flatten(nodes,edges),r=S.calculate(flat.nodes,flat.edges,library);
+  r.machineCounts=Object.fromEntries(flat.nodes.map(n=>[n.id,n.kind?1:n.machines]));
   r.disabledNodes=Object.fromEntries(flat.nodes.map(n=>[n.id,!!n.disabled]));for(const c of flat.containers)r.disabledNodes[c.node.id]=c.disabled;
   const baseFlows={...r.flows};for(const [id,parts] of flat.parts)r.flows[id]=parts.reduce((sum,p)=>sum+(baseFlows[p]||0),0);
   for(const {node:c,ids} of flat.containers){

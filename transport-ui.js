@@ -7,10 +7,10 @@ function resolveTransport(row){
  const variant=profile?.subtypes?.find(s=>s.id===saved.subtypeId)||(saved.subtypeName?profile?.subtypes?.find(s=>FactoryLibrary.key(s.name)===FactoryLibrary.key(saved.subtypeName)):null);
  return {capacity:saved.overrideCapacity??(saved.subtypeId&&!variant?saved.capacity:variant?.rate??profile?.rate??saved.capacity),name:(profile?.name||saved.profileName||uiText('Свой транспорт'))+(variant?' · '+variant.name:''),icon:variant?.icon||profile?.icon};
 }
-function transportCounts(row,key){const config=resolveTransport(row),entry=calculation?.[key]?.[row.id];return config&&entry?{...FactoryPlanning.devices(entry.actualRate,entry.rate,config.capacity),...config}:null;}
+function transportCounts(row,key){const config=resolveTransport(row),entry=calculation?.[key]?.[row.id],machines=calculation?.machineCounts?.[entry?.node]??1;return config&&entry?{...FactoryPlanning.devices(entry.actualRate,entry.rate,config.capacity,machines),...config}:null;}
 function transportButton(n,row,key,compact=false){
  const counts=transportCounts(row,key),label=counts?number(counts.actual)+' / '+number(counts.planned):'—';
- const title=counts?uiText('Перемещение: {0}. Устройств для текущего потока: {1}, для полной загрузки: {2}.',[counts.name,counts.actual,counts.planned]):uiText('Перемещение предмета: настроить транспорт');
+ const title=counts?uiText('Перемещение: {0}. Манипуляторов на одно здание для текущего потока: {1}, для полной загрузки: {2}.',[counts.name,counts.actual,counts.planned]):uiText('Перемещение предмета: настроить транспорт');
  return '<button type="button" class="port-transport '+(compact?'compact-transport':'')+'" data-transport-row="'+esc(row.id)+'" data-transport-node="'+esc(n.id)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(counts?.icon?iconHTML(counts.icon):transportIcon())+'<span>'+label+'</span></button>';
 }
 function renderTransportIndicators(n){

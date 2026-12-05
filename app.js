@@ -1064,7 +1064,7 @@ let libraryTab='recipes',recipeTypeFilter='all',typeNodeId=null,recipeSaveNodeId
 const editingNode=id=>state.nodes.find(n=>n.id===id)||(recipeDraft?.id===id?recipeDraft:null);
 const isRecipeDraft=n=>n&&n===recipeDraft;
 function recipeEditorRow(r,type){
- return compoundAmountHTML(r,uiText("<div class=\"recipe-edit-row\"><div class=\"ingredient-title\">{0}{1}<input list=\"item-suggestions\" data-edit-row=\"{2}\" data-edit-field=\"item\" value=\"{3}\" {4} maxlength=\"80\" required aria-label=\"Название предмета\">{5}</div><input data-edit-row=\"{6}\" data-edit-field=\"amount\" type=\"number\" value=\"{7}\" min=\"0.001\" max=\"1000000000\" step=\"any\" required aria-label=\"Количество за цикл\"><button type=\"button\" data-edit-metadata=\"{8}\" title=\"Теги, данные и действие\">{9}</button><button type=\"button\" data-edit-remove=\"{10}\" aria-label=\"Удалить строку\">×</button></div>", [itemStatusDot(r), itemIconSlot(r), esc(r.id), esc(r.item), type==='outputs'&&r.action==='modify'?'readonly':'', "", esc(r.id), r.amount, esc(r.id), type==='outputs'&&r.action==='modify'?uiText("Изменить"):'⋯', esc(r.id)]));
+ return uiText("<div class=\"recipe-edit-row\"><div class=\"ingredient-title\">{0}{1}<input list=\"item-suggestions\" data-edit-row=\"{2}\" data-edit-field=\"item\" value=\"{3}\" {4} maxlength=\"80\" required aria-label=\"Название предмета\">{5}</div><input data-edit-row=\"{6}\" data-edit-field=\"amount\" type=\"number\" value=\"{7}\" min=\"0.001\" max=\"1000000000\" step=\"any\" required aria-label=\"Количество за цикл\"><button type=\"button\" data-edit-metadata=\"{8}\" title=\"Теги, данные и действие\">{9}</button><button type=\"button\" data-edit-remove=\"{10}\" aria-label=\"Удалить строку\">×</button></div>", [itemStatusDot(r), itemIconSlot(r), esc(r.id), esc(r.item), type==='outputs'&&r.action==='modify'?'readonly':'', "", esc(r.id), r.amount, esc(r.id), type==='outputs'&&r.action==='modify'?uiText("Изменить"):'⋯', esc(r.id)]);
 }
 function renderRecipeEditor(){renderRecipeEditorContent();decorateUI();}
 function renderRecipeEditorContent(){
@@ -1072,7 +1072,7 @@ function renderRecipeEditorContent(){
  if(recipeDraft)$('#recipe-icon-edit').innerHTML=iconHTML(recipeDraft.recipeIcon)||uiText("Выбрать иконку");
  if(recipeDraft)$('#recipe-editor-color').value=recipeDraft.color||'#888888';
  if(!recipeDraft)return;const timeMode=recipeDraft.quantityMode==='time';$('#recipe-cycle-field').hidden=timeMode;$('#recipe-quantity-mode').dataset.quantityModeValue=timeMode?'time':'cycle';$('#recipe-quantity-mode').textContent=uiText(timeMode?'За время':'За цикл');$('#recipe-editor-name').value=recipeDraft.name;$('#recipe-editor-type').value=recipeDraft.recipeProcessTypes?recipeDraft.recipeProcessTypes.join(', '):recipeDraft.processType||'General';$('#recipe-editor-seconds').value=recipeDraft.seconds;
- $('#recipe-editor-rows').innerHTML=['inputs','outputs'].map(type=>uiText("<section class=\"recipe-edit-section\"><div><strong>{0}</strong><span>за один цикл</span></div>{1}<button type=\"button\" data-edit-add=\"{2}\">＋ Предмет</button></section>", [type==='inputs'?uiText("Входные предметы"):uiText("Выходные предметы"), recipeDraft[type].map(r=>quantityAmountHTML(recipeDraft,recipeEditorRow(r,type))).join(''), type])).join('');
+ $('#recipe-editor-rows').innerHTML=['inputs','outputs'].map(type=>uiText("<section class=\"recipe-edit-section\"><div><strong>{0}</strong><span>за один цикл</span></div>{1}<button type=\"button\" data-edit-add=\"{2}\">＋ Предмет</button></section>", [type==='inputs'?uiText("Входные предметы"):uiText("Выходные предметы"), recipeDraft[type].map(r=>compoundAmountHTML(r,quantityAmountHTML(recipeDraft,recipeEditorRow(r,type)))).join(''), type])).join('');
  if(timeMode)$('#recipe-editor-rows').innerHTML=$('#recipe-editor-rows').innerHTML.replaceAll(uiText('за один цикл'),uiText('шт')+'/'+unit());
  $('#recipe-editor-resources').textContent=uiText("¤ Глобальные ресурсы{0}", [recipeDraft.resources?.length?' ('+recipeDraft.resources.length+')':'']);
 }
@@ -1253,7 +1253,10 @@ $('#library-list').addEventListener('click',e=>{const settings=e.target.closest(
 let metadataState=null,resourceDraft=null;
 function compoundAmountHTML(row,html){
  if(!row.yieldParts)return html;
- return html.replace(/<input\b[^>]*(?:data-field|data-edit-field)="amount"[^>]*>/g,tag=>tag.replace(/\s(?:min|max|title|aria-label)="[^"]*"/g,'').replace(/>$/,` readonly min="0" title="${esc(uiText('Средний выпуск. Диапазоны и шансы — в настройках предмета'))}" aria-label="${esc(uiText('Средний выпуск'))}">`));
+ return html.replace(/<input\b[^>]*(?:data-field|data-edit-field)="amount"[^>]*>/g,tag=>{
+  const value=Number(tag.match(/value="([^"]*)"/)?.[1]??row.amount),hint=uiText('Средний выпуск. Диапазоны и шансы — в настройках предмета');
+  return `<span class="compound-amount" role="textbox" aria-readonly="true" tabindex="0" title="${esc(hint)}" aria-label="${esc(uiText('Средний выпуск'))}: ${esc(number(value))}"><span class="compound-lock" aria-hidden="true">${typeof FactoryUIIcons!=='undefined'?FactoryUIIcons.html('lock'):'▣'}</span><strong>${esc(number(value))}</strong></span>`;
+ });
 }
 function readYieldParts(){return [...document.querySelectorAll('#meta-yield-rows .yield-part')].map(el=>Object.fromEntries(['min','max','chance'].map(key=>[key,el.querySelector(`[data-yield="${key}"]`).value.trim()===''?NaN:Number(el.querySelector(`[data-yield="${key}"]`).value)])));}
 function mountYieldEditor(row){

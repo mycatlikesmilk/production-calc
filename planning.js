@@ -38,6 +38,6 @@
   const objective=v();objective[0]=-1;const answer=solver.solve(A,b,objective);if(!answer)throw Error(text('Не удалось подобрать машины для подключённых потребителей'));
   const count=Math.max(0,answer.solution[0]);if(!Number.isFinite(count)||count>1e9)throw Error(text('Необходимое число машин слишком велико'));return {count,mode:'consumers'};
  }
- function devices(actual,planned,capacity){if(!Number.isFinite(capacity)||capacity<=0)throw Error(text('Производительность транспорта должна быть больше нуля'));const count=value=>Math.max(0,Math.ceil(value/capacity-1e-9));return {actual:count(actual),planned:count(planned)};}
+ function devices(actual,planned,capacity,machines=1){if(!Number.isFinite(capacity)||capacity<=0)throw Error(text('Производительность транспорта должна быть больше нуля'));if(!Number.isFinite(machines)||machines<0)throw Error(text('Некорректное количество машин'));const count=value=>machines>0?Math.max(0,Math.ceil(value/machines/capacity-1e-9)):0;return {actual:count(actual),planned:count(planned)};}
  const api={fit,devices};if(typeof module!=='undefined')module.exports=api;else root.FactoryPlanning=api;
 })(globalThis);

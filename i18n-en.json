@@ -1206,5 +1206,9 @@
   "Минимальное количество": "Minimum amount",
   "Максимальное количество": "Maximum amount",
   "Составляющие складываются независимо. Для точного количества укажите одинаковые границы. Шансы не обязаны давать в сумме": "Components are added independently. For a fixed amount, use equal bounds. Chances do not need to total",
-  "Шанс": "Chance"
+  "Шанс": "Chance",
+  "Перемещение: {0}. Манипуляторов на одно здание для текущего потока: {1}, для полной загрузки: {2}.": "Transport: {0}. Inserters per building for current flow: {1}, for full capacity: {2}.",
+  "Манипуляторов на одно здание для текущего потока": "Inserters per building for current flow",
+  "Манипуляторов на одно здание: текущий поток / полная загрузка. Поток делится на количество машин со всеми множителями, затем результат округляется вверх. Скорость не ограничивает производство. Пустая настройка означает свободное перемещение": "Inserters per building: current flow / full capacity. Flow is divided by the machine count including all multipliers, then rounded up. Speed does not limit production. An empty setting means unrestricted movement",
+  "Среднее": "Average"
 }
