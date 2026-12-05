@@ -23,7 +23,7 @@
    const item=metadataState?.kind==='item'?state.library.items.find(i=>FactoryLibrary.key(i.name)===FactoryLibrary.key(metadataState.name)):null;
    if(t.id==='meta-fuel-energy')return {object:item?.fuel,key:'energy',factor:factor($('#meta-fuel-unit').value),staged:true,positive:true,max:1e18};
    const key=({'meta-line-width':'lineWidth','meta-border-width':'borderWidth','meta-corner-radius':'cornerRadius'})[t.id];if(key)return {object:item?.appearance,key,factor:1,staged:true};
-   if(t.id==='meta-chance'){const n=editingNode(metadataState?.nodeId);return {object:n?.outputs.find(r=>r.id===metadataState.rowId),key:'chance',factor:1,staged:true};}
+   if(t.id==='meta-chance'&&!t.disabled){const n=editingNode(metadataState?.nodeId);return {object:n?.outputs.find(r=>r.id===metadataState.rowId),key:'chance',factor:1,staged:true};}
   }
   return null;
  }

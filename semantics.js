@@ -16,11 +16,18 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  function mergeData(before,patch){const result={...before};for(const [k,v] of Object.entries(patch))result[k]=v&&typeof v==='object'&&!Array.isArray(v)?mergeData(result[k]&&typeof result[k]==='object'&&!Array.isArray(result[k])?result[k]:{},v):copy(v);return result;}
  function subset(filter,value){return Object.entries(filter||{}).every(([k,v])=>v&&typeof v==='object'&&!Array.isArray(v)?value?.[k]&&subset(v,value[k]):stable(value?.[k])===stable(v));}
  function change(value={}){const result={label:typeof value.label==='string'?value.label.slice(0,160):'',tagsAdd:tags(value.tagsAdd??[]),tagsRemove:tags(value.tagsRemove??[]),data:data(value.data??{})};if(value.script){scripts.compile(value.script);result.script=value.script;}return result;}
+ function normalizeYieldParts(parts){
+  if(!Array.isArray(parts)||!parts.length||parts.length>100)throw Error(uiText('Добавьте от 1 до 100 составляющих выпуска'));
+  return parts.map(p=>{if(!p||![p.min,p.max,p.chance].every(Number.isFinite)||p.min<0||p.max<p.min||p.max>1e9||p.chance<0||p.chance>100)throw Error(uiText('Проверьте диапазоны выпуска и шансы: минимум не больше максимума, шанс от 0 до 100%'));return {min:p.min,max:p.max,chance:p.chance};});
+ }
+ const yieldMean=parts=>parts.reduce((sum,p)=>sum+(p.min/2+p.max/2)*p.chance/100,0);
  function normalizeRow(row,type,inputCount){
   const result={...row};
   if(row.transport!==undefined){const t=row.transport;if(!t||typeof t!=='object'||!Number.isFinite(t.capacity)||t.capacity<=0||t.capacity>1e12||t.profileId!==undefined&&typeof t.profileId!=='string'||t.profileName!==undefined&&(typeof t.profileName!=='string'||t.profileName.length>80)||t.overrideCapacity!==undefined&&(!Number.isFinite(t.overrideCapacity)||t.overrideCapacity<=0||t.overrideCapacity>1e12))throw Error(uiText('Некорректная скорость перемещения'));}
   if(type==='input'){delete result.chance;result.acceptTags=tags(row.acceptTags??[]);result.matchData=data(row.matchData??{});if(row.followSource!==undefined&&typeof row.followSource!=='boolean')throw Error(uiText("Некорректный режим входа"));}
   else {result.action=['modify','pass'].includes(row.action)?row.action:'create';if(result.action==='create'){result.chance=row.chance??100;if(!Number.isFinite(result.chance)||result.chance<0||result.chance>100)throw Error(uiText("Шанс выпуска должен быть от 0 до 100%"));}else delete result.chance;result.change=change(row.change);if(result.action!=='create'){if(!Number.isInteger(row.sourceInput)||row.sourceInput<0||row.sourceInput>=inputCount)throw Error(uiText("Выберите входной предмет для изменения"));result.sourceInput=row.sourceInput;}}
+  if(type==='output'&&result.action==='create'&&row.yieldParts!==undefined){result.yieldParts=normalizeYieldParts(row.yieldParts);result.amount=yieldMean(result.yieldParts);result.chance=100;if(result.formulas){result.formulas={...result.formulas};delete result.formulas.amount;delete result.formulas.chance;}}
+  else delete result.yieldParts;
   return result;
  }
  function backwardFactor(n){
@@ -219,6 +226,6 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  }
  function resourceTotals(calculation,ids){const totals=new Map();for(const id of ids)for(const r of calculation.resourcesByNode?.[id]||[]){const k=key(r.name);if(!totals.has(k))totals.set(k,{name:r.name,income:0,expense:0,net:0});const t=totals.get(k);if(r.unit)t.unit=r.unit;t.net+=r.rate;if(r.rate>=0)t.income+=r.rate;else t.expense-=r.rate;}return [...totals.values()];}
  function resourceBasis(n,r={}){return {side:r.side??(n.outputs.length?'outputs':'inputs'),index:r.index??0};}
- const api={backwardFactor,tags,data,change,normalizeRow,validateNode,baseVariant,transform,accepts,label,calculate,resourceTotals,resourceBasis};
+ const api={normalizeYieldParts,yieldMean,backwardFactor,tags,data,change,normalizeRow,validateNode,baseVariant,transform,accepts,label,calculate,resourceTotals,resourceBasis};
  if(typeof module!=='undefined')module.exports=api;else root.FactorySemantics=api;
 })(globalThis);

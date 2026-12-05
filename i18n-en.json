@@ -1191,5 +1191,20 @@
   "Нужно источников": "Sources required",
   "Мощность потока": "Power flow",
   "Мощность одной линии": "Power per line",
-  "Добавьте ресурсы в настройках": "Add resources in settings"
+  "Добавьте ресурсы в настройках": "Add resources in settings",
+  "Добавьте от 1 до 100 составляющих выпуска": "Add 1 to 100 output components",
+  "Проверьте диапазоны выпуска и шансы: минимум не больше максимума, шанс от 0 до 100%": "Check output ranges and chances: minimum cannot exceed maximum; chance must be between 0 and 100%",
+  "Средний выпуск. Диапазоны и шансы — в настройках предмета": "Average output. Edit ranges and chances in item settings",
+  "Средний выпуск": "Average output",
+  "Составной выпуск: диапазоны и шансы": "Compound output: ranges and chances",
+  "Составляющие складываются независимо. Для точного количества укажите одинаковые границы. Шансы не обязаны давать в сумме 100%": "Components are added independently. For a fixed amount, use equal bounds. Chances do not need to total 100%",
+  "От": "From",
+  "До": "To",
+  "Шанс, %": "Chance, %",
+  "Составляющая": "Component",
+  "Средний выпуск за цикл": "Average output per cycle",
+  "Минимальное количество": "Minimum amount",
+  "Максимальное количество": "Maximum amount",
+  "Составляющие складываются независимо. Для точного количества укажите одинаковые границы. Шансы не обязаны давать в сумме": "Components are added independently. For a fixed amount, use equal bounds. Chances do not need to total",
+  "Шанс": "Chance"
 }

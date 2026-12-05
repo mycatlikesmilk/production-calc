@@ -42,7 +42,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0&&v<=1e12;
   const recipes=data.recipes.map(r=>{
    if(typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.name!=='string'||!r.name.trim()||!positive(r.seconds)||!Array.isArray(r.inputs)||!Array.isArray(r.outputs)||r.inputs.length+r.outputs.length>100)throw Error(uiText("Некорректный рецепт библиотеки"));
-   ids.add(r.id);const row=item=>{if(typeof item.item!=='string'||!item.item.trim()||item.item.length>80||!positive(item.amount))throw Error(uiText("Некорректный предмет рецепта"));return {item:item.item.trim(),amount:item.amount};};
+   ids.add(r.id);const row=item=>{if(typeof item.item!=='string'||!item.item.trim()||item.item.length>80||!(positive(item.amount)||(item.amount===0&&Array.isArray(item.yieldParts))))throw Error(uiText("Некорректный предмет рецепта"));return {item:item.item.trim(),amount:item.amount};};
    if(r.quantityMode!==undefined&&!['cycle','time'].includes(r.quantityMode))throw Error(uiText('Некорректный режим количества'));
    if(r.color!==undefined&&!/^#[0-9a-f]{6}$/i.test(r.color))throw Error(uiText("Некорректный цвет рецепта"));
    const icon=icons.normalize(r.icon);let preferred=r.typeId;
@@ -52,7 +52,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
    const processTypes=processingTypes(r.processTypes??[r.processType??nodeTypes.find(type=>type.id===preferred)?.name??r.name]);if(!processTypes.length)throw Error(uiText('Укажите хотя бы один тип обработки'));const processType=processTypes[0];
    const normalized=semantic.validateNode({...r,inputs:r.inputs.map((v,i)=>({...v,...row(v),id:'i'+i})),outputs:r.outputs.map((v,i)=>({...v,...row(v),id:'o'+i}))});
    const input=v=>({...row(v),...(v.followSource?{followSource:true}:{}),...(v.acceptTags.length?{acceptTags:v.acceptTags}:{}),...(Object.keys(v.matchData).length?{matchData:v.matchData}:{})});
-   const output=v=>({...row(v),...(v.action==='create'&&v.chance!==100?{chance:v.chance}:{}),...(v.action==='modify'?{action:'modify',sourceInput:v.sourceInput}:{}),...(v.change.script||v.change.label||v.change.tagsAdd.length||v.change.tagsRemove.length||Object.keys(v.change.data).length?{change:v.change}:{})});
+   const output=v=>({...row(v),...(v.yieldParts?{yieldParts:v.yieldParts}:{}),...(v.action==='create'&&v.chance!==100?{chance:v.chance}:{}),...(v.action==='modify'?{action:'modify',sourceInput:v.sourceInput}:{}),...(v.change.script||v.change.label||v.change.tagsAdd.length||v.change.tagsRemove.length||Object.keys(v.change.data).length?{change:v.change}:{})});
    return {id:r.id,name:r.name.trim(),processType,processTypes,seconds:r.seconds,...(r.quantityMode==='time'?{quantityMode:'time'}:{}),inputs:normalized.inputs.map(input),outputs:normalized.outputs.map(output),...(icon?{icon}:{}),...(r.color?{color:r.color}:{}),...(preferred?{typeId:String(preferred)}:{}),...(r.subtitle?{subtitle:r.subtitle}:{}),...(normalized.resources?.length?{resources:JSON.parse(JSON.stringify(normalized.resources))}:{})};
   });return formulas.preserve(data,{items,recipes,nodeTypes,...(transports.length?{transports}:{}),...(variables.length?{variables}:{})});
  }
