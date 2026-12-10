@@ -206,6 +206,7 @@
     if(['splitter','collector'].includes(node.kind)){const rows=node.inputs.length+node.outputs.length;return {width:10*step,height:(3+rows)*step,rows,firstPortY:2.5*step,rowHeight:step};}
     if(node.kind==='script')return {width:10*step,height:5*step,rows:1,firstPortY:1.5*step,rowHeight:0};
     if(node.kind==='source'&&node.fuelSource)return {width:7*step,height:6*step,rows:1,firstPortY:3.5*step,rowHeight:0};
+    if(node.kind==='sink'&&node.fuelSink)return {width:7*step,height:7*step,rows:1,firstPortY:2.5*step,rowHeight:0};
     if(node.kind==='source'||node.kind==='sink')return {width:7*step,height:3*step,rows:1,firstPortY:1.5*step,rowHeight:0};
     if(node.kind==='portal')return {width:7*step,height:3*step,rows:1,firstPortY:1.5*step,rowHeight:0};
     if(node.kind==='preview')return {width:7*step,height:3*step,rows:1,firstPortY:1.5*step,rowHeight:0};

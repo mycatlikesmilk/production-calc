@@ -1341,5 +1341,15 @@
   "Цвет дополнительной сетки": "Secondary grid color",
   "Размер дополнительной сетки, клеток": "Secondary grid size, cells",
   "Размер дополнительной сетки в клетках": "Secondary grid size in cells",
-  "Размер дополнительной сетки: от 1 до 50 клеток": "Secondary grid size must be from 1 to 50 cells"
+  "Размер дополнительной сетки: от 1 до 50 клеток": "Secondary grid size must be from 1 to 50 cells",
+  "Поглотитель топлива": "Fuel sink",
+  "Поглотитель топлива с расходом по мощности или количеству": "Fuel sink with power or item rate",
+  "Некорректный расход поглотителя топлива": "Invalid fuel sink consumption rate",
+  "Режим поглощения топлива": "Fuel sink mode",
+  "Предмет топлива": "Fuel item",
+  "Выберите топливо": "Choose fuel",
+  "Расход топлива в штуках": "Fuel consumption in items",
+  "Вход топлива": "Fuel input",
+  "Нехватка: {0}": "Shortage: {0}",
+  "Покрыто полностью": "Fully supplied"
 }

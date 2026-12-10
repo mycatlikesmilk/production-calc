@@ -64,6 +64,15 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   if(n.kind==='sink'){
    n.sinkMode=n.sinkMode==='limited'?'limited':'all';n.limit??=1;if(!Number.isFinite(n.limit)||n.limit<=0||n.limit>1e9)throw Error(uiText("Лимит должен быть больше нуля"));
    if(n.inputs.length!==1||n.outputs.length!==0)throw Error(uiText("У поглотителя должен быть строго один вход и ни одного выхода"));n.seconds=1;n.machines=1;n.efficiency=100;n.resources=[];n.inputs[0]={...n.inputs[0],amount:1,followSource:true,acceptTags:[],matchData:{}};
+   if(n.fuelSink){
+    n.fuelSinkMode=['power','item','fuel'].includes(n.fuelSinkMode)?n.fuelSinkMode:'power';n.fuelPower??=1e6;n.fuelRate??=1;n.fuelEnergy??=1e6;
+    if(!Number.isFinite(n.fuelPower)||n.fuelPower<=0||n.fuelPower>1e15||!Number.isFinite(n.fuelRate)||n.fuelRate<=0||n.fuelRate>1e9||!Number.isFinite(n.fuelEnergy)||n.fuelEnergy<=0||n.fuelEnergy>1e18)throw Error(uiText('Некорректный расход поглотителя топлива'));
+    const power=n.fuelSinkMode==='power'?n.fuelPower:n.fuelRate*n.fuelEnergy;
+    if(!Number.isFinite(power)||power>1e15)throw Error(uiText('Некорректный расход поглотителя топлива'));
+    n.fuelExpanded=true;n.sinkMode='limited';n.inputs[0].item=n.fuelSinkMode==='item'&&n.fuelItem?n.fuelItem:'Fuel';
+    n.inputs[0].operationRate=n.fuelSinkMode==='power'?power:power/n.fuelEnergy;
+    n.inputs[0].fuelConsumer={power,categories:[],...(n.fuelSinkMode==='item'?{exactItem:n.fuelItem||'',requireItem:true}:{}),...(n.fuelSinkMode==='power'?{}:{rejectPower:true})};
+   }
   }
   if(n.kind==='portal'){
    if(typeof n.channel!=='string'||!n.channel.trim()||n.channel.trim().length>80||!['in','out'].includes(n.direction))throw Error(uiText("У портала должны быть ID до 80 символов и направление"));n.channel=n.channel.trim();
@@ -99,7 +108,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
  function accepts(variant,row){
   if(row.acceptVariantKey)return variant?.key===row.acceptVariantKey;
   if(!variant)return false;
-  if(row.fuelConsumer)return consumption.accepts(variant,row.fuelConsumer);
+  if(row.fuelConsumer){if(row.fuelConsumer.requireItem&&!row.fuelConsumer.exactItem)return false;if(row.fuelConsumer.exactItem&&key(variant.base)!==key(row.fuelConsumer.exactItem))return false;if(row.fuelConsumer.rejectPower&&variant.fuel?.energyOnly)return false;return consumption.accepts(variant,row.fuelConsumer);}
   return ((row.acceptTags?.length)?row.acceptTags.every(t=>variant.tags.includes(key(t))):row.followSource||key(variant.base)===key(row.item))&&subset(row.matchData,variant.data);
  }
  function label(variant){const history=variant.history.map(h=>h.label);return variant.base+(history.length?' · '+history.join(' → '):'');}
@@ -200,11 +209,11 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   for(const n of nodes){
    if(['preview','portal','splitter','collector','counter'].includes(n.kind)){fuelNodes.push({...n,resources:[],consumers:[]});relay.add(n.id);continue;}
    const outputs=n.outputs.map(r=>{const entry=result.outputs[r.id],name=entry?.variants[0]?.variant.base||r.item;return {...r,item:name,amount:n.fuelSource?model.rate(n,r):Math.max(0,(entry?.actualRate||0)-(entry?.sent||0)),chance:100,action:'create',change:{},requirement:0};});
-   fuelNodes.push({...n,kind:n.kind==='source'?'source':undefined,sourceMode:n.sourceMode==='fuel'?'demand':n.sourceMode,calculationMode:'forward',seconds:1,machines:1,efficiency:n.disabled||!(n.efficiency??100)||!(n.baseEfficiency??100)?0:100,baseEfficiency:100,inputs:[],outputs,resources:[],consumers:[]});
+   if(!n.fuelSink)fuelNodes.push({...n,kind:n.kind==='source'?'source':undefined,sourceMode:n.sourceMode==='fuel'?'demand':n.sourceMode,calculationMode:'forward',seconds:1,machines:1,efficiency:n.disabled||!(n.efficiency??100)||!(n.baseEfficiency??100)?0:100,baseEfficiency:100,inputs:[],outputs,resources:[],consumers:[]});
    const fuel=n.inputs.filter(r=>r.fuelConsumer);
    if(n.fuelExpanded===true&&fuel.length){
-    const work=n.disabled?0:(result.utilization[n.id]||0),id='@fuel:'+n.id;
-    fuelNodes.push({id,name:n.name,seconds:1,machines:n.machines,efficiency:100,baseEfficiency:100,inputs:fuel.map(r=>({...r,fuelConsumer:{...r.fuelConsumer,power:r.fuelConsumer.power*work},operationRate:r.operationRate*work})),outputs:[]});
+    const work=n.disabled?0:n.fuelSink?1:(result.utilization[n.id]||0),id='@fuel:'+n.id;
+    fuelNodes.push({id,name:n.name,kind:n.fuelSink?'sink':undefined,sinkMode:'limited',limit:1,seconds:1,machines:n.machines,efficiency:100,baseEfficiency:100,inputs:fuel.map(r=>({...r,fuelConsumer:{...r.fuelConsumer,power:r.fuelConsumer.power*work},operationRate:r.operationRate*work})),outputs:[]});
    }
   }
   const visibleFuel=new Set(nodes.filter(n=>n.fuelExpanded===true).flatMap(n=>n.inputs.filter(r=>r.fuelConsumer).map(r=>r.id)));

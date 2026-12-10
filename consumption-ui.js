@@ -76,6 +76,55 @@ document.querySelector('#nodes').addEventListener('input',e=>{
  const candidate=structuredClone(n);candidate[t.dataset.fuelSourceField]=Number(t.value)*FactoryConsumption.units[t.dataset.fuelUnit];
  try{syncFuelSource(candidate);}catch{return;}Object.assign(n,candidate);recalculate();save();
 });
+function syncFuelSink(n){
+ const definition=n.fuelItem?availableLibrary(true).items.find(i=>i.fuel&&FactoryLibrary.key(i.name)===FactoryLibrary.key(n.fuelItem)):null;
+ if(n.fuelItem&&!definition)n.fuelItem=null;
+ if(n.fuelSinkMode==='item'&&definition)n.fuelEnergy=definition.fuel.energy;
+ FactorySemantics.validateNode(n);
+}
+function createFuelSink(){
+ const n={id:uid(),kind:'sink',fuelSink:true,fuelSinkMode:'power',name:'Fuel sink',fuelPower:1e6,fuelRate:1,fuelEnergy:1e6,seconds:1,machines:1,efficiency:100,x:0,y:0,inputs:[item('Fuel',1)],outputs:[]};
+ syncFuelSink(n);takeCopy(n);
+}
+function fuelSinkHTML(n,ghost=false){
+ const mode=n.fuelSinkMode||'power',row=n.inputs[0],pu=n.fuelPowerUnit||FactoryConsumption.power(n.fuelPower).unit,eu=n.fuelEnergyUnit||FactoryConsumption.measure(n.fuelEnergy,'J').unit;
+ const field=(key,label,dimension,unit)=>'<label class="fuel-source-value"><span>'+uiText(label)+'</span><input type="number" min="0.000000001" max="'+(dimension==='J'?1e18:1e15)/FactoryConsumption.units[unit]+'" step="any" data-fuel-sink-node="'+esc(n.id)+'" data-fuel-sink-field="'+key+'" data-fuel-unit="'+unit+'" value="'+n[key]/FactoryConsumption.units[unit]+'" aria-label="'+uiText(label)+'"><select data-fuel-sink-node="'+esc(n.id)+'" data-fuel-sink-unit="'+key+'Unit">'+consumptionUnitOptions(dimension==='J',unit)+'</select></label>';
+ const rate='<label class="fuel-source-value fuel-sink-rate"><span>'+uiText('Расход')+'</span><input type="number" min="0.000000001" max="1000000000" step="any" data-fuel-sink-node="'+esc(n.id)+'" data-fuel-sink-field="fuelRate" value="'+n.fuelRate*(state.unit==='m'?60:1)+'" aria-label="'+uiText('Расход топлива в штуках')+'"><span>/'+unit()+'</span></label>';
+ const itemSelect='<select class="fuel-source-kind" data-fuel-sink-item="'+esc(n.id)+'" aria-label="'+uiText('Предмет топлива')+'"><option value="">'+uiText('Выберите топливо')+'</option>'+availableLibrary(true).items.filter(i=>i.fuel).map(i=>'<option value="'+esc(i.name)+'" '+optionIcon(i.icon)+' '+(i.name===n.fuelItem?'selected':'')+'>'+esc(i.name)+'</option>').join('')+'</select>';
+ const controls=mode==='power'?field('fuelPower','Расход','W',pu):mode==='item'?itemSelect+rate:field('fuelEnergy','Энергия','J',eu)+rate;
+ return '<article class="node utility-node fuel-sink-node '+(!ghost&&selected.has(n.id)?'selected':'')+'" '+(ghost?'':'data-node="'+esc(n.id)+'"')+' style="left:'+n.x+'px;top:'+n.y+'px;width:168px;height:168px"><div class="utility-head"><strong>'+FactoryUIIcons.html('fuelSink')+'<span>'+uiText('Поглотитель топлива')+'</span></strong><output data-fuel-sink-state="'+esc(n.id)+'"></output><button data-delete-node="'+esc(n.id)+'" aria-label="'+uiText('Удалить узел')+'">×</button></div><div class="fuel-sink-body"><select class="fuel-source-kind" data-fuel-sink-mode="'+esc(n.id)+'" aria-label="'+uiText('Режим поглощения топлива')+'"><option value="power" '+(mode==='power'?'selected':'')+'>'+uiText('Мощность')+'</option><option value="item" '+(mode==='item'?'selected':'')+'>'+uiText('Предмет')+'</option><option value="fuel" '+(mode==='fuel'?'selected':'')+'>'+uiText('Условное топливо')+'</option></select>'+controls+'<div class="fuel-sink-summary" data-fuel-sink-summary="'+esc(n.id)+'"></div></div><button class="port input" data-port="'+esc(row.id)+'" data-type="input" aria-label="'+uiText('Вход топлива')+'"></button></article>';
+}
+function renderFuelSink(n){
+ const entry=calculation.inputs[n.inputs[0].id],stateEl=document.querySelector('[data-fuel-sink-state="'+CSS.escape(n.id)+'"]'),summary=document.querySelector('[data-fuel-sink-summary="'+CSS.escape(n.id)+'"]');
+ if(!stateEl||!summary)return;
+ if(isNodeDisabled(n)){stateEl.textContent=uiText('Отключён');summary.textContent='';return;}
+ const required=entry?.energyRequired||0,received=entry?.energyReceived||0,missing=Math.max(0,FactoryModel.balancedDifference(required,received));
+ stateEl.textContent=measureText(received,'W');stateEl.title=measureBaseText(received,'W')+' / '+measureBaseText(required,'W');
+ summary.textContent=missing>1e-5?uiText('Нехватка: {0}',[measureText(missing,'W')]):uiText('Покрыто полностью');summary.title=stateEl.title;
+}
+document.querySelector('#add-fuel-sink').onclick=createFuelSink;
+document.querySelector('#nodes').addEventListener('change',e=>{
+ const t=e.target,id=t.dataset.fuelSinkMode||t.dataset.fuelSinkItem||t.dataset.fuelSinkNode;if(!id)return;
+ const n=state.nodes.find(n=>n.id===id);if(!n?.fuelSink)return;
+ if(t.dataset.fuelSinkMode!==undefined)n.fuelSinkMode=t.value;
+ else if(t.dataset.fuelSinkItem!==undefined)n.fuelItem=t.value||null;
+ else if(t.dataset.fuelSinkUnit)n[t.dataset.fuelSinkUnit]=t.value;
+ else return;
+ try{syncFuelSink(n);render();save();}catch(err){notifyError(err.message);render();}
+});
+document.querySelector('#nodes').addEventListener('input',e=>{
+ const t=e.target;if(!t.dataset.fuelSinkField||t.type!=='number'||!t.checkValidity())return;
+ const n=state.nodes.find(n=>n.id===t.dataset.fuelSinkNode);if(!n?.fuelSink)return;
+ const candidate=structuredClone(n),factor=t.dataset.fuelUnit?FactoryConsumption.units[t.dataset.fuelUnit]:state.unit==='m'?1/60:1;
+ candidate[t.dataset.fuelSinkField]=Number(t.value)*factor;
+ try{syncFuelSink(candidate);}catch{return;}Object.assign(n,candidate);recalculate();save();
+});
+document.querySelector('#nodes').addEventListener('wheel',e=>{
+ const t=e.target;if(!(t instanceof HTMLInputElement)||!t.dataset.fuelSinkField||document.activeElement!==t||!e.deltaY)return;
+ const n=state.nodes.find(n=>n.id===t.dataset.fuelSinkNode);if(!n?.fuelSink)return;
+ e.preventDefault();e.stopPropagation();const step=e.ctrlKey&&e.shiftKey?100:e.ctrlKey?10:e.shiftKey?.1:1,value=Number(t.value),next=Math.max(Number(t.min||0),Math.min(Number(t.max||Infinity),roundedInputValue(value+(e.deltaY<0?step:-step))));
+ if(!Number.isFinite(next))return;t.value=String(next);t.dispatchEvent(new Event('input',{bubbles:true}));
+},{passive:false});
 function measureText(value,dimension='W'){const p=FactoryConsumption.measure(value,dimension);return number(p.value)+' '+p.unit;}
 function measureBaseText(value,dimension='W'){return Number(value).toLocaleString(globalThis.FactoryI18n?.locale||'ru-RU',{maximumFractionDigits:12})+' '+dimension;}
 function measureHTML(value,dimension='W'){return '<span class="measure-value" data-base-value="'+value+'" data-base-unit="'+dimension+'" title="'+esc(measureBaseText(value,dimension))+'">'+esc(measureText(value,dimension))+'</span>';}

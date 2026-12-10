@@ -174,7 +174,7 @@ function attachLibrary(raw,name){const source=FactoryLibrary.attach(librarySets(
 function projectRoot(){librarySets();let active=state;for(let i=navigation.length-1;i>=0;i--){const frame=navigation[i],container=frame.state.nodes.find(n=>n.id===frame.id);container.content={nodes:active.nodes,edges:active.edges,view:active.view};for(const key of ['projectId','name','library','librarySets','activeLibraryId','theme','unit','canvas','balanceMode','balanceDisplay'])frame.state[key]=state[key];active=frame.state;}return active;}
 function syncMachineDefinitions(nodes=projectNodes()){
  for(const n of FactoryContainers.allNodes(nodes)){
-  if(n.kind){if(n.fuelSource)syncFuelSource(n);continue;}const type=libraryType(n.typeId);
+  if(n.kind){if(n.fuelSource)syncFuelSource(n);if(n.fuelSink)syncFuelSink(n);continue;}const type=libraryType(n.typeId);
   if(type){const oldSubtypeName=n.subtypeName,variant=FactoryLibrary.subtype(type,n.subtypeId,n.subtypeName);Object.assign(n,FactoryLibrary.machineSettings(type,variant?.id));if(variant){if(n.name===type.name+' · '+oldSubtypeName)n.name=FactoryLibrary.machineName(type,variant.id);n.subtypeId=variant.id;n.subtypeName=variant.name;}else{if(oldSubtypeName&&n.name===type.name+' · '+oldSubtypeName)n.name=type.name;delete n.subtypeId;delete n.subtypeName;}}
   else{n.baseEfficiency??=100;n.acceptAllRecipes??=n.typeId==null;n.processTypes??=n.processType?[n.processType]:[n.name];}
   FactoryConsumption.sync(n,availableLibrary(true));
@@ -217,6 +217,7 @@ $('#nodes').addEventListener('click',e=>{const transport=e.target.closest('[data
 });
 function utilityNodeHTML(n,ghost=false){
  if(n.fuelSource)return fuelSourceHTML(n,ghost);
+ if(n.fuelSink)return fuelSinkHTML(n,ghost);
  const source=n.kind==='source',r=source?n.outputs[0]:n.inputs[0],demand=['demand','fuel'].includes(n.sourceMode),limited=n.sinkMode==='limited';
  let markup=uiText("<article class=\"node utility-node {0} {1} {2}\" {3} style=\"left:{4}px;top:{5}px\"><div class=\"utility-head\"><strong>{6}<span class=\"utility-title\">{7}</span></strong><output data-utility-state=\"{8}\"></output><button data-delete-node=\"{9}\" aria-label=\"Удалить узел\">×</button></div>{10}</article>", [source?'utility-source':'utility-sink', source&&demand?'utility-automatic':!source&&!limited?'utility-unlimited':'', !ghost&&selected.has(n.id)?'selected':'', ghost?'':`data-node="${esc(n.id)}"`, n.x, n.y, nodeIconDisplay(n,source?'◌':'●'), source?uiText("Источник"):uiText("Поглотитель"), esc(n.id), esc(n.id), source?uiText("<div class=\"ingredient utility-source-body\" style=\"--item-color:{0}\"><button class=\"port output\" data-port=\"{1}\" data-type=\"output\" aria-label=\"Выход источника\"></button><div class=\"ingredient-title\">{2}<input class=\"ingredient-name\" list=\"item-suggestions\" autocomplete=\"off\" data-row=\"{3}\" data-field=\"item\" value=\"{4}\" maxlength=\"80\" required aria-label=\"Предмет источника\">{5}</div><div class=\"utility-params\">{6}{7}</div></div>", [itemColor(r.item), esc(r.id), itemStatusDot(r), esc(r.id), esc(r.item), itemIconSlot(r), utilityModeButton(n), demand?(n.sourceMode==='fuel'?uiText('<span class="utility-mode-caption">Топливо</span>'):uiText("<span class=\"utility-mode-caption\">По потребности</span>")):uiText("<input data-row=\"{0}\" data-field=\"amount\" type=\"number\" min=\"0.001\" max=\"1000000000\" step=\"any\" required value=\"{1}\" aria-label=\"Количество предметов\" title=\"Предметов за выпуск\"><span>/</span><input data-field=\"seconds\" type=\"number\" min=\"0.001\" max=\"1000000000\" step=\"any\" required value=\"{2}\" aria-label=\"Интервал выпуска в секундах\" title=\"Интервал, секунды\"><span>с</span>", [esc(r.id), r.amount, n.seconds])]):uiText("<button class=\"port input\" data-port=\"{0}\" data-type=\"input\" aria-label=\"Вход поглотителя\"></button><div class=\"sink-caption\">{1}{2}<span data-sink-item=\"{3}\">Любые предметы</span></div><div class=\"utility-params sink-params\">{4}{5}</div>", [esc(r.id), itemStatusDot(r), itemIconSlot(r), esc(n.id), utilityModeButton(n), limited?uiText("<input data-sink-limit=\"{0}\" type=\"number\" min=\"0.001\" max=\"{1}\" step=\"any\" required value=\"{2}\" aria-label=\"Лимит поглощения\"><span>/{3}</span>", [esc(n.id), state.unit==='m'?6e10:1e9, (n.limit??1)*(state.unit==='m'?60:1), unit()]):uiText("<span class=\"utility-mode-caption\">Поглощать всё</span>")])]);
  if(n.kind==='source'&&n.sourceMode==='fuel')markup=markup.replace('list="item-suggestions"','list="fuel-item-suggestions"');
@@ -498,13 +499,13 @@ function recalculate(){
   if(n.kind==='passive'){nodeElement(n.id).dataset.statusColor=isNodeDisabled(n)?'gray':'green';continue;}
   if(['note','frame'].includes(n.kind))continue;
   if(['source','sink','portal','script','splitter','collector','counter','preview'].includes(n.kind)){
-   const color=n.kind==='preview'?FactoryIndicators.node(n,calculation,isNodeDisabled(n)).color:isNodeDisabled(n)?'gray':calculation.errors?.[n.id]?'red':n.efficiency===0?'blue':n.inputs.some(r=>(calculation.inputs[r.id]?.shortage||0)>1e-7)?'orange':'green';
+   const color=n.kind==='preview'?FactoryIndicators.node(n,calculation,isNodeDisabled(n)).color:isNodeDisabled(n)?'gray':calculation.errors?.[n.id]?'red':n.efficiency===0?'blue':n.fuelSink&&n.inputs.some(r=>FactoryModel.balancedDifference(calculation.inputs[r.id]?.energyRequired||0,calculation.inputs[r.id]?.energyReceived||0)>1e-5)?'fuel':n.inputs.some(r=>(calculation.inputs[r.id]?.shortage||0)>1e-7)?'orange':'green';
    const element=nodeElement(n.id);if(element)element.dataset.statusColor=color;
   }
   updateRowIcons(n);renderTransportIndicators(n);
   if(isRouting(n)){renderRouting(n);continue;}
   if(n.kind==='script'){renderScriptNode(n);continue;}
-  if(n.kind==='source'||n.kind==='sink'){if(n.fuelSource)renderFuelSource(n);else renderUtility(n);continue;}
+  if(n.kind==='source'||n.kind==='sink'){if(n.fuelSource)renderFuelSource(n);else if(n.fuelSink)renderFuelSink(n);else renderUtility(n);continue;}
   if(n.kind==='portal'){renderPortal(n);continue;}
   if(n.kind==='preview'&&(!n.collapsed||nodeInspector?.id===n.id)){renderPreview(n);continue;}
   for(const [rows,key] of [[n.inputs,'inputs'],[n.outputs,'outputs']])for(const row of rows){
@@ -610,7 +611,9 @@ function drawWires(){
 function cleanupEdges(){state.edges=state.edges.filter(edge=>{const a=portInfo(edge.from),b=portInfo(edge.to);return a?.type==='output'&&b?.type==='input'&&a.node!==b.node&&(b.row.acceptTags?.length||b.row.followSource||['modify','pass'].includes(a.row.action)||a.row.item.trim().toLowerCase()===b.row.item.trim().toLowerCase());});}
 function fixedRecipePort(info){return !!info&&(!info.node.kind||info.node.kind==='container');}
 function recipeItemsCompatible(from,to,gestureSource=from){
- const a=portInfo(from),b=portInfo(to),destination=gestureSource===to?a:b;if(!a||!b||!fixedRecipePort(destination))return true;
+ const a=portInfo(from),b=portInfo(to),destination=gestureSource===to?a:b;if(!a||!b)return true;
+ if(b.node.fuelSink){const variants=calculation?.outputs[from]?.variants||[];return variants.length?variants.some(v=>FactorySemantics.accepts(v.variant,b.row)):FactorySemantics.accepts(FactorySemantics.baseVariant(a.row,availableLibrary(true)),b.row);}
+ if(!fixedRecipePort(destination))return true;
  const variants=calculation?.outputs[from]?.variants||[];if(variants.length)return variants.some(v=>FactorySemantics.accepts(v.variant,b.row));
  if(b.row.fuelConsumer)return FactorySemantics.accepts(FactorySemantics.baseVariant(a.row,availableLibrary(true)),b.row);
  if(b.row.acceptTags?.length||Object.keys(b.row.matchData||{}).length)return false;
@@ -933,7 +936,7 @@ function contextGroup(label,node,wire){
  ['Группа узлов','Объединить выделенные в контейнер','Распаковать'],
  ['Выделить группу узлов','Снять выделение'],
  ['Удалить узел','Удалить выделенные']
- ]:[['Создать узел'],['Источник','Источник топлива','Поглотитель','Пассивный доход'],['Распределитель','Коллектор','Портал'],['Счётчик','Предпросмотр'],['Рамка','Надпись','Обработка данных'],['В контейнер','Группа узлов'],['Снять выделение'],['Показать всю схему']];
+ ]:[['Создать узел'],['Источник','Источник топлива','Поглотитель','Поглотитель топлива','Пассивный доход'],['Распределитель','Коллектор','Портал'],['Счётчик','Предпросмотр'],['Рамка','Надпись','Обработка данных'],['В контейнер','Группа узлов'],['Снять выделение'],['Показать всю схему']];
  const index=groups.findIndex(match);return index<0?6:index;
 }
 function cancelConnectionDrag(){
@@ -961,7 +964,7 @@ function showContextMenu(e){
   if(!['source','sink','portal','script','splitter','collector','counter','note','passive','preview'].includes(node.kind))add(node.collapsed?uiText("Развернуть"):uiText("Свернуть"),()=>{node.collapsed=!node.collapsed;render();save();});
   add(uiText("Создать копию · Q"),()=>takeCopy(node));if(selected.size>1){add(uiText("Объединить выделенные в контейнер"),()=>$('#group-container').onclick());const fold=state.nodes.filter(n=>selected.has(n.id)&&!['source','sink','portal','script','splitter','collector','counter','note','passive','preview'].includes(n.kind));if(fold.length){add(uiText("Свернуть выделенные"),()=>{for(const n of fold)n.collapsed=true;render();save();});add(uiText("Развернуть выделенные"),()=>{for(const n of fold)n.collapsed=false;render();save();});}add(uiText("Отключить выделенные"),()=>{for(const n of state.nodes)if(selected.has(n.id))n.disabled=true;render();save();});add(uiText("Включить выделенные"),()=>{for(const n of state.nodes)if(selected.has(n.id))n.disabled=false;render();save();});add(uiText("Снять выделение"),()=>selectNodes([]));add(uiText("Удалить выделенные"),()=>deleteNodes(new Set(selected)));}else add(uiText("Удалить узел"),()=>deleteNodes(new Set([node.id])));
  }else{
-  add(uiText("Создать узел"),()=>createNode(p));add(uiText("Пассивный доход"),createPassive);add(uiText("Источник"),()=>createUtility('source'));add(uiText('Источник топлива'),createFuelSource);add(uiText("Поглотитель"),()=>createUtility('sink'));add(uiText("Распределитель"),()=>createRouting('splitter'));add(uiText("Коллектор"),()=>createRouting('collector'));add(uiText("Счётчик"),()=>createRouting('counter'));add(uiText('Рамка'),()=>createVisualFrame());add(uiText("Надпись"),createNote);add(uiText("Обработка данных"),createScript);add(uiText("Предпросмотр"),createPreview);add(uiText("Портал"),()=>$('#add-portal').onclick());if(selected.size){add(uiText('Группа узлов…'),()=>openContainerGroup());add(uiText("В контейнер"),()=>$('#group-container').onclick());add(uiText("Снять выделение"),()=>selectNodes([]));}add(uiText("Показать всю схему"),fit);
+  add(uiText("Создать узел"),()=>createNode(p));add(uiText("Пассивный доход"),createPassive);add(uiText("Источник"),()=>createUtility('source'));add(uiText('Источник топлива'),createFuelSource);add(uiText("Поглотитель"),()=>createUtility('sink'));add(uiText('Поглотитель топлива'),createFuelSink);add(uiText("Распределитель"),()=>createRouting('splitter'));add(uiText("Коллектор"),()=>createRouting('collector'));add(uiText("Счётчик"),()=>createRouting('counter'));add(uiText('Рамка'),()=>createVisualFrame());add(uiText("Надпись"),createNote);add(uiText("Обработка данных"),createScript);add(uiText("Предпросмотр"),createPreview);add(uiText("Портал"),()=>$('#add-portal').onclick());if(selected.size){add(uiText('Группа узлов…'),()=>openContainerGroup());add(uiText("В контейнер"),()=>$('#group-container').onclick());add(uiText("Снять выделение"),()=>selectNodes([]));}add(uiText("Показать всю схему"),fit);
  }
  for(const command of commands)command.group=contextGroup(command.label,!!node,!!wire);commands.sort((a,b)=>a.group-b.group);
  contextCommands=commands;const menu=$('#context-menu');menu.innerHTML=commands.map((c,i)=>`${i&&commands[i-1].group!==c.group?'<div class="context-divider" role="separator"></div>':''}<button role="menuitem" data-context-action="${i}">${esc(c.label)}</button>`).join('');menu.hidden=false;if(typeof FactoryUIIcons!=='undefined')FactoryUIIcons.decorate(menu);menu.style.left=Math.max(8,Math.min(e.clientX,window.innerWidth-(menu.offsetWidth||240)-8))+'px';menu.style.top=Math.max(8,Math.min(e.clientY,window.innerHeight-(menu.offsetHeight||200)-8))+'px';menu.querySelector('button')?.focus();
