@@ -995,7 +995,7 @@ window.addEventListener('keydown',e=>{
  const key=e.code||('Key'+String(e.key||'').toUpperCase());
  if(e.ctrlKey||e.metaKey){
   if(key==='KeyZ'){e.preventDefault();if(drag)finishDrag({type:'pointercancel',pointerId:drag.pointerId,clientX:lastPointer.clientX,clientY:lastPointer.clientY});if(e.shiftKey)redoEditor();else undoEditor();return;}
-  if(['KeyC','KeyX','KeyV'].includes(key)){e.preventDefault();if(key==='KeyV')pasteRegion();else copyRegion(key==='KeyX');return;}
+  if(['KeyC','KeyX','KeyV'].includes(key)){e.preventDefault();if(key==='KeyV'){if(selectionClipboardFresh)pasteRegion();else window.FactoryFactorioImport?.pasteAnythingFromClipboard().then(imported=>{if(!imported)pasteRegion();});}else copyRegion(key==='KeyX');return;}
  }
  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&['KeyW','KeyA','KeyS','KeyD'].includes(key)){e.preventDefault();startViewMovement(key);return;}
  if(e.code==='Space'){e.preventDefault();spaceDown=true;updateMode();return;}

@@ -69,7 +69,7 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
     if(!Number.isFinite(n.fuelPower)||n.fuelPower<=0||n.fuelPower>1e15||!Number.isFinite(n.fuelRate)||n.fuelRate<=0||n.fuelRate>1e9||!Number.isFinite(n.fuelEnergy)||n.fuelEnergy<=0||n.fuelEnergy>1e18)throw Error(uiText('Некорректный расход поглотителя топлива'));
     const power=n.fuelSinkMode==='power'?n.fuelPower:n.fuelRate*n.fuelEnergy;
     if(!Number.isFinite(power)||power>1e15)throw Error(uiText('Некорректный расход поглотителя топлива'));
-    n.fuelExpanded=true;n.sinkMode='limited';n.inputs[0].item=n.fuelSinkMode==='item'&&n.fuelItem?n.fuelItem:'Fuel';
+    n.fuelExpanded=true;n.inputs[0].item=n.fuelSinkMode==='item'&&n.fuelItem?n.fuelItem:'Fuel';
     n.inputs[0].operationRate=n.fuelSinkMode==='power'?power:power/n.fuelEnergy;
     n.inputs[0].fuelConsumer={power,categories:[],...(n.fuelSinkMode==='item'?{exactItem:n.fuelItem||'',requireItem:true}:{}),...(n.fuelSinkMode==='power'?{}:{rejectPower:true})};
    }
@@ -216,6 +216,8 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
     fuelNodes.push({id,name:n.name,kind:n.fuelSink?'sink':undefined,sinkMode:'limited',limit:1,seconds:1,machines:n.machines,efficiency:100,baseEfficiency:100,inputs:fuel.map(r=>({...r,fuelConsumer:{...r.fuelConsumer,power:r.fuelConsumer.power*work},operationRate:r.operationRate*work})),outputs:[]});
    }
   }
+  const fixedFuelPower=fuelNodes.reduce((sum,n)=>sum+(!n.outputs.length||n.kind==='source'&&n.sourceMode==='demand'?0:n.outputs.reduce((power,row)=>power+model.rate(n,row)*(baseVariant(row,library).fuel?.energy||0),0)),0);
+  for(const n of fuelNodes)if(n.kind==='sink'&&nodes.some(source=>source.fuelSink&&'@fuel:'+source.id===n.id&&source.sinkMode==='all'))for(const row of n.inputs){row.fuelConsumer.power=fixedFuelPower;row.operationRate=fixedFuelPower;}
   const visibleFuel=new Set(nodes.filter(n=>n.fuelExpanded===true).flatMap(n=>n.inputs.filter(r=>r.fuelConsumer).map(r=>r.id)));
   const fuelEdges=edges.filter(e=>!fuelPorts.has(e.to)||visibleFuel.has(e.to));
   // Ordinary recipe inputs are already reserved in the production pass.
@@ -224,7 +226,8 @@ const uiText=(message,values=[])=>globalThis.FactoryI18n?globalThis.FactoryI18n.
   for(const e of edges){result.flows[e.id]=(result.flows[e.id]||0)+(fuelResult?.flows[e.id]||0);result.variantFlows[e.id]=[...(result.variantFlows[e.id]||[]),...(fuelResult?.variantFlows[e.id]||[])];}
   for(const n of nodes){
    for(const r of n.inputs.filter(r=>r.fuelConsumer)){
-    const entry=fuelResult?.inputs[r.id];result.inputs[r.id]=entry?{...entry,node:n.id}:{node:n.id,item:r.item,rate:0,actualRate:0,received:0,available:0,shortage:0,energyRequired:0,energyReceived:0,variants:[]};
+    const entry=fuelResult?.inputs[r.id];result.inputs[r.id]=entry?{...entry,node:n.id}:n.fuelSink&&!n.disabled?{node:n.id,item:r.item,rate:0,actualRate:0,received:0,available:0,shortage:0,energyRequired:r.fuelConsumer.power,energyReceived:0,variants:[]}:{node:n.id,item:r.item,rate:0,actualRate:0,received:0,available:0,shortage:0,energyRequired:0,energyReceived:0,variants:[]};
+    if(n.fuelSink&&n.sinkMode==='all')result.inputs[r.id].energyRequired=result.inputs[r.id].energyReceived||0;
    }
    for(const r of n.outputs){const original=result.outputs[r.id],extra=fuelResult?.outputs[r.id];if(!original||!extra)continue;original.sent+=extra.sent||0;if(!relay.has(n.id)&&!n.fuelSource){original.fuelSent=(original.fuelSent||0)+(extra.sent||0);original.fuelSentByVariant??={};for(const v of extra.variants||[])original.fuelSentByVariant[v.variant.key]=(original.fuelSentByVariant[v.variant.key]||0)+(v.sent||0);}
     if(relay.has(n.id)||n.kind==='source'&&(n.fuelSource||['demand','fuel'].includes(n.sourceMode))){original.actualRate+=extra.actualRate||0;original.rate+=extra.rate||0;}

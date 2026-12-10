@@ -1,1 +1,1 @@
-globalThis.FactoryPWAConfig={"version":"1.2.10.0","revision":"2193f59577364537baa7abab"};
+globalThis.FactoryPWAConfig={"version":"1.2.11.0","revision":"1d5f33445bdf0aac6690f537"};

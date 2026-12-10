@@ -1351,5 +1351,6 @@
   "Расход топлива в штуках": "Fuel consumption in items",
   "Вход топлива": "Fuel input",
   "Нехватка: {0}": "Shortage: {0}",
-  "Покрыто полностью": "Fully supplied"
+  "Покрыто полностью": "Fully supplied",
+  "Импортирован предмет Factorio: {0}": "Imported Factorio item: {0}"
 }

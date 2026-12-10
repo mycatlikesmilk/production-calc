@@ -1,6 +1,7 @@
 // Editing tools operate on the active scene; history always captures the root project.
 const undoHistory=FactoryHistory.create(30);
-let selectionClipboard=null,regionBrush=null,pendingLink=null,noteEditId=null;
+let selectionClipboard=null,selectionClipboardFresh=false,regionBrush=null,pendingLink=null,noteEditId=null;
+window.addEventListener('blur',()=>{selectionClipboardFresh=false;});
 const viewKeys=new Set();let viewFrame=null,viewTime=null;
 function editorSnapshot(){
  const project=JSON.parse(JSON.stringify(projectRoot())),meaningful=structuredClone(project);
@@ -25,6 +26,8 @@ function copyRegion(cut=false){
  const nodes=state.nodes.filter(n=>selected.has(n.id));if(!nodes.length)return false;
  const ports=new Set(nodes.flatMap(n=>[...n.inputs,...n.outputs].map(r=>r.id)));
  selectionClipboard=structuredClone({nodes,edges:state.edges.filter(e=>ports.has(e.from)&&ports.has(e.to))});
+ selectionClipboardFresh=true;
+ navigator.clipboard?.writeText?.(JSON.stringify({format:'potok.canvas.fragment',version:1,fragment:selectionClipboard})).catch(()=>{});
  if(cut){recordEditorHistory();deleteNodes(new Set(selected));}pasteRegion();toast((cut?uiText("Выделение вырезано"):uiText("Выделение скопировано"))+" · "+uiText("ЛКМ — поставить")+" · Esc — "+uiText("отменить"));return true;
 }
 function pasteRegion(){
