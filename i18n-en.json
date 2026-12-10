@@ -1336,5 +1336,10 @@
   "Уведомления": "Notifications",
   "Вставить из буфера обмена": "Paste from clipboard",
   "Нет доступа к буферу обмена. Вставьте данные через меню «Помощь → Вставить данные Factorio».": "Clipboard access is unavailable. Paste the data through Help → Paste Factorio data.",
-  "В буфере обмена нет данных мода Factorio": "The clipboard does not contain Factorio mod data"
+  "В буфере обмена нет данных мода Factorio": "The clipboard does not contain Factorio mod data",
+  "Цвет дополнительной сетки (5 × 5)": "Secondary grid color (5 × 5)",
+  "Цвет дополнительной сетки": "Secondary grid color",
+  "Размер дополнительной сетки, клеток": "Secondary grid size, cells",
+  "Размер дополнительной сетки в клетках": "Secondary grid size in cells",
+  "Размер дополнительной сетки: от 1 до 50 клеток": "Secondary grid size must be from 1 to 50 cells"
 }
